@@ -335,25 +335,84 @@ function buildBasaltArchRuins(animHandles) {
   return group;
 }
 
-function buildTrailheadAndOverlookProps() {
+function buildTrailheadAndOverlookProps(animHandles) {
   const group = new THREE.Group();
   const woodMat = new THREE.MeshStandardMaterial({ color: 0x82502c, roughness: 0.8 });
   const signMat = new THREE.MeshStandardMaterial({ color: 0xf4d58d, roughness: 0.6 });
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.85 });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8d99a6, roughness: 0.82 });
+  const slateMat = new THREE.MeshStandardMaterial({ color: 0x3b4859, roughness: 0.72 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xe6ac3c, roughness: 0.35, metalness: 0.62 });
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0xc94a32, roughness: 0.55 });
+  const sailIvoryMat = new THREE.MeshStandardMaterial({
+    color: 0xfffaf0,
+    roughness: 0.5,
+    side: THREE.DoubleSide,
+  });
 
-  // Suncrest Overlook wooden scenic railing & surveyor sign
-  const overlookY = sampleTerrainHeight(-45, 237);
-  for (let i = -3; i <= 3; i++) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.2, 0.28), woodMat);
-    post.position.set(-45 + i * 2.4, overlookY + 0.5, 237);
-    post.castShadow = true;
-    group.add(post);
+  // 1. Crescent Bay Timber Harbor Pier & Mooring Lanterns (adds coastal life & scale in Shot 1 & Shot 4!)
+  const pierGroup = new THREE.Group();
+  pierGroup.position.set(-46, 0, 88);
+  pierGroup.rotation.y = -0.38;
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.38, 22), woodMat);
+  deck.position.set(0, 1.35, -8);
+  deck.castShadow = true;
+  deck.receiveShadow = true;
+  pierGroup.add(deck);
+  for (let z = 2; z >= -18; z -= 4) {
+    for (const sx of [-1.85, 1.85]) {
+      const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 4.6, 7), woodMat);
+      piling.position.set(sx, 0.1, z);
+      piling.castShadow = true;
+      pierGroup.add(piling);
+    }
   }
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.2, 0.22), signMat);
-  rail.position.set(-45, overlookY + 1.05, 237);
-  group.add(rail);
+  const crate = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 1.4), signMat);
+  crate.position.set(1.1, 2.05, -16);
+  crate.castShadow = true;
+  pierGroup.add(crate);
+  group.add(pierGroup);
 
-  // Solis Upper Trailhead stone bollards marking the transition from 4x4 Rover road to steep foot stairs!
+  // 2. Two Stylized Lateen Sailboats gliding across Crescent Turquoise Bay!
+  animHandles.sailboats = [];
+  const boatSpecs = [
+    { x: -64, z: 62, yaw: 0.65, scale: 1.15 },
+    { x: -118, z: 24, yaw: -0.45, scale: 1.3 },
+  ];
+  for (const bs of boatSpecs) {
+    const boat = new THREE.Group();
+    boat.position.set(bs.x, 0.15, bs.z);
+    boat.rotation.y = bs.yaw;
+    boat.scale.setScalar(bs.scale);
+
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.9, 6.4), hullMat);
+    hull.position.y = 0.35;
+    hull.castShadow = true;
+    const bow = new THREE.Mesh(new THREE.ConeGeometry(1.25, 2.4, 4), hullMat);
+    bow.rotation.x = Math.PI / 2;
+    bow.rotation.z = Math.PI / 4;
+    bow.position.set(0, 0.42, 4.1);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.65, 2.1), sailIvoryMat);
+    cabin.position.set(0, 1.0, -0.4);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 8.2, 6), woodMat);
+    mast.position.set(0, 4.4, 0.4);
+    mast.castShadow = true;
+
+    const sailShape = new THREE.Shape();
+    sailShape.moveTo(0, 0);
+    sailShape.lineTo(0, 6.6);
+    sailShape.lineTo(-3.6, 1.1);
+    sailShape.closePath();
+    const mainSail = new THREE.Mesh(new THREE.ShapeGeometry(sailShape), sailIvoryMat);
+    mainSail.rotation.y = Math.PI / 2 + 0.18;
+    mainSail.position.set(0, 1.4, 0.45);
+    mainSail.castShadow = true;
+
+    boat.add(hull, bow, cabin, mast, mainSail);
+    group.add(boat);
+    animHandles.sailboats.push({ mesh: boat, baseY: 0.14, phase: bs.x * 0.1 });
+  }
+
+  // 3. Solis Upper Trailhead stone bollards marking 4x4-to-foot transition
   for (let i = 0; i < 4; i++) {
     const bx = 130 + i * 1.9;
     const bz = -249 - i * 1.4;
@@ -363,6 +422,39 @@ function buildTrailheadAndOverlookProps() {
     bollard.castShadow = true;
     group.add(bollard);
   }
+
+  // 4. Mount Solis Summit Stone-and-Brass Astrolabe Overlook Terrace & Parapet (eliminates blank white snow floor!)
+  const terraceCenter = { x: 196.5, z: -272.5 };
+  const ty = sampleTerrainHeight(terraceCenter.x, terraceCenter.z);
+  const terrace = new THREE.Group();
+  terrace.position.set(terraceCenter.x, ty, terraceCenter.z);
+
+  const lowerSlab = new THREE.Mesh(new THREE.CylinderGeometry(10.8, 11.8, 0.65, 12), slateMat);
+  lowerSlab.position.y = 0.22;
+  lowerSlab.receiveShadow = true;
+  lowerSlab.castShadow = true;
+  const upperSlab = new THREE.Mesh(new THREE.CylinderGeometry(8.4, 9.1, 0.45, 12), stoneMat);
+  upperSlab.position.y = 0.56;
+  upperSlab.receiveShadow = true;
+  const compassRing = new THREE.Mesh(new THREE.RingGeometry(4.2, 4.75, 24), brassMat);
+  compassRing.rotation.x = -Math.PI / 2;
+  compassRing.position.y = 0.81;
+  terrace.add(lowerSlab, upperSlab, compassRing);
+
+  // Low scenic stone parapet pillars along the Southwest cliff rim so the valley panorama stays 100% open!
+  for (let i = 0; i < 7; i++) {
+    const ang = Math.PI * 0.12 + (i / 6) * Math.PI * 0.82;
+    const px = Math.cos(ang) * 9.6;
+    const pz = Math.sin(ang) * 9.6;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.25, 0.95), stoneMat);
+    post.position.set(px, 1.05, pz);
+    post.castShadow = true;
+    post.receiveShadow = true;
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.22, 1.12), brassMat);
+    cap.position.set(px, 1.72, pz);
+    terrace.add(post, cap);
+  }
+  group.add(terrace);
 
   return group;
 }
@@ -479,38 +571,46 @@ export function buildHorizonLandmarksAndCaches() {
   root.add(buildZenithAstralSpire(animHandles));
   root.add(buildVerdantWindmill(animHandles));
   root.add(buildBasaltArchRuins(animHandles));
-  root.add(buildTrailheadAndOverlookProps());
+  root.add(buildTrailheadAndOverlookProps(animHandles));
   root.add(buildInstancedPineForestAndRocks());
 
-  // Interactive Relay Calibration Terminals & Skyward Energy Rings at the 3 Primary Horizon Landmarks
+  // Interactive Relay Calibration Terminals & Sleek Focused Horizon Triangulation Beams
+  const heliosTarget = getLandmarkWorldPosition(LANDMARK_REGISTRY[0]);
+  const pharosTarget = getLandmarkWorldPosition(LANDMARK_REGISTRY[1]);
+
   for (const lm of LANDMARK_REGISTRY) {
     if (!lm.isPrimaryRelay) continue;
     const pos = getLandmarkWorldPosition(lm);
     const relayGroup = new THREE.Group();
-    // Place relay pedestals on accessible scenic observation overlooks right outside monument footprints
     const offsetX = lm.id === 'helios_viaduct' ? 4.4 : lm.id === 'zenith_spire' ? 1.5 : 6.8;
     const offsetZ = lm.id === 'zenith_spire' ? 13.5 : -4.2;
     const px = pos.x + offsetX;
     const pz = pos.z + offsetZ;
-    const py = lm.id === 'helios_viaduct' ? pos.y : sampleTerrainHeight(px, pz);
+    const py =
+      lm.id === 'helios_viaduct'
+        ? pos.y
+        : lm.id === 'zenith_spire'
+          ? sampleTerrainHeight(px, pz) + 0.78
+          : sampleTerrainHeight(px, pz);
 
     relayGroup.position.set(px, py, pz);
 
     const pedMat = new THREE.MeshStandardMaterial({ color: 0x1d354d, roughness: 0.4, metalness: 0.5 });
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.3, 1.9, 8), pedMat);
-    pedestal.position.y = 0.95;
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 1.15, 1.85, 8), pedMat);
+    pedestal.position.y = 0.92;
+    pedestal.castShadow = true;
     relayGroup.add(pedestal);
 
-    // Golden astrolabe calibration gimbal ring crowning each primary horizon relay
     const gimbalMat = new THREE.MeshStandardMaterial({
       color: 0xffc952,
       emissive: 0xd68418,
-      emissiveIntensity: 0.5,
-      roughness: 0.28,
-      metalness: 0.68,
+      emissiveIntensity: 0.55,
+      roughness: 0.26,
+      metalness: 0.72,
     });
-    const gimbalRing = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.12, 10, 28), gimbalMat);
-    gimbalRing.position.y = 2.55;
+    const gimbalRing = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.11, 10, 28), gimbalMat);
+    gimbalRing.position.y = 2.48;
+    gimbalRing.castShadow = true;
     relayGroup.add(gimbalRing);
 
     const orbMat = new THREE.MeshStandardMaterial({
@@ -519,31 +619,62 @@ export function buildHorizonLandmarksAndCaches() {
       emissiveIntensity: 0.95,
       roughness: 0.2,
     });
-    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.72, 0), orbMat);
-    orb.position.y = 2.55;
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.58, 0), orbMat);
+    orb.position.y = 2.48;
     relayGroup.add(orb);
 
-    // Harmonic calibration beam & halo rings (intensified dramatically when calibrated!)
+    // Sleek, focused golden-cyan triangulation laser beams (never washing out the character or valley!)
     const beamMat = new THREE.MeshBasicMaterial({
-      color: 0x56fff0,
+      color: 0x62fff2,
       transparent: true,
       opacity: 0.0,
       depthWrite: false,
-      side: THREE.DoubleSide,
     });
-    const skyBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 2.4, 95, 16, 1, true), beamMat);
-    skyBeam.position.y = 48;
-    relayGroup.add(skyBeam);
+    const beamHolder = new THREE.Group();
+    if (lm.id !== 'zenith_spire') {
+      const verticalNeedle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.18, 72, 10),
+        beamMat
+      );
+      verticalNeedle.position.y = 38;
+      beamHolder.add(verticalNeedle);
+    }
+
+    // Point-to-point horizon triangulation rays linking Zenith Spire -> Helios Viaduct & Pharos Beacon!
+    if (lm.id === 'zenith_spire') {
+      const makeLinkRay = (tx, ty, tz, hex) => {
+        const start = new THREE.Vector3(0, 2.55, 0);
+        const end = new THREE.Vector3(tx - px, ty - py, tz - pz);
+        const dir = new THREE.Vector3().subVectors(end, start);
+        const len = dir.length();
+        const rayMat = new THREE.MeshBasicMaterial({
+          color: hex,
+          transparent: true,
+          opacity: 0.78,
+          depthWrite: false,
+        });
+        const ray = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, len, 8), rayMat);
+        ray.position.copy(start).addScaledVector(dir.clone().normalize(), len * 0.5);
+        ray.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        return ray;
+      };
+      beamHolder.add(
+        makeLinkRay(heliosTarget.x + 4.4, heliosTarget.y + 4.5, heliosTarget.z - 4.2, 0xffd666),
+        makeLinkRay(pharosTarget.x, pharosTarget.y + 39.0, pharosTarget.z, 0x58fff0)
+      );
+    }
+    beamHolder.visible = false;
+    relayGroup.add(beamHolder);
 
     const haloRingMat = new THREE.MeshBasicMaterial({
       color: 0xffd76e,
       transparent: true,
-      opacity: 0.38,
+      opacity: 0.45,
       side: THREE.DoubleSide,
     });
-    const haloRing = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.8, 28), haloRingMat);
+    const haloRing = new THREE.Mesh(new THREE.RingGeometry(1.9, 2.35, 28), haloRingMat);
     haloRing.rotation.x = -Math.PI / 2;
-    haloRing.position.y = 0.16;
+    haloRing.position.y = 0.12;
     relayGroup.add(haloRing);
 
     root.add(relayGroup);
@@ -551,7 +682,8 @@ export function buildHorizonLandmarksAndCaches() {
       group: relayGroup,
       orb,
       orbMat,
-      skyBeam,
+      gimbalRing,
+      skyBeam: beamHolder,
       beamMat,
       haloRing,
       haloRingMat,
@@ -605,10 +737,11 @@ export function setRelayVisualCalibrated(animHandles, landmarkId, isCalibrated) 
   if (isCalibrated) {
     entry.orbMat.color.setHex(0x5affea);
     entry.orbMat.emissive.setHex(0x20e8d4);
-    entry.orbMat.emissiveIntensity = 1.55;
-    entry.beamMat.opacity = 0.34;
+    entry.orbMat.emissiveIntensity = 1.45;
+    entry.skyBeam.visible = true;
+    entry.beamMat.opacity = 0.72;
     entry.haloRingMat.color.setHex(0x58fff0);
-    entry.haloRingMat.opacity = 0.78;
+    entry.haloRingMat.opacity = 0.72;
   }
 }
 
@@ -633,6 +766,12 @@ export function animateLandmarkBeaconsAndSails(animHandles, elapsedSec) {
   if (animHandles.basaltCrystal) {
     animHandles.basaltCrystal.rotation.y = elapsedSec * 1.2;
     animHandles.basaltCrystal.position.y = 4.2 + Math.sin(elapsedSec * 2.2) * 0.32;
+  }
+  if (animHandles.sailboats) {
+    for (const b of animHandles.sailboats) {
+      b.mesh.position.y = b.baseY + Math.sin(elapsedSec * 1.8 + b.phase) * 0.1;
+      b.mesh.rotation.z = Math.sin(elapsedSec * 1.4 + b.phase) * 0.05;
+    }
   }
 
   for (const [, relay] of animHandles.relayPedestals) {

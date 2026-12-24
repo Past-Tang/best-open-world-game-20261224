@@ -52,31 +52,93 @@ import {
   syncHudPanelsAndWorldLabels,
 } from './ui/input-and-hud-controller.js';
 
+function createCloudBandTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 1024, 256);
+
+  const drawCloudCluster = (cx, cy, rx, ry) => {
+    const puffs = [
+      [0, 0, 1.0, 1.0],
+      [-0.55, 0.14, 0.72, 0.75],
+      [0.58, 0.12, 0.76, 0.72],
+      [-0.95, 0.24, 0.48, 0.52],
+      [0.98, 0.22, 0.52, 0.48],
+    ];
+    // Warm apricot-gold underside shading
+    ctx.fillStyle = 'rgba(255, 196, 128, 0.46)';
+    for (const [ox, oy, sx, sy] of puffs) {
+      ctx.beginPath();
+      ctx.ellipse(cx + ox * rx, cy + oy * ry + 7, rx * sx, ry * sy * 0.85, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Crisp sunlit ivory cloud tops
+    ctx.fillStyle = 'rgba(255, 250, 238, 0.74)';
+    for (const [ox, oy, sx, sy] of puffs) {
+      ctx.beginPath();
+      ctx.ellipse(cx + ox * rx, cy + oy * ry, rx * sx, ry * sy * 0.82, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+
+  const clusters = [
+    [110, 138, 62, 22],
+    [295, 108, 78, 26],
+    [485, 146, 68, 21],
+    [680, 114, 84, 28],
+    [885, 134, 72, 24],
+  ];
+  for (const [x, y, rx, ry] of clusters) drawCloudCluster(x, y, rx, ry);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function createSunlitSkyDome() {
-  const skyGeo = new THREE.SphereGeometry(1450, 32, 20);
+  const skyGeo = new THREE.SphereGeometry(1450, 36, 28);
   const pos = skyGeo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
+  const sunDir = new THREE.Vector3(-330, 185, -820).normalize();
 
   for (let i = 0; i < pos.count; i++) {
-    const yNorm = Math.max(-0.15, Math.min(1, pos.getY(i) / 1450));
-    // Crisp azure zenith -> warm sunlit turquoise-ivory horizon band!
+    const vx = pos.getX(i);
+    const vy = pos.getY(i);
+    const vz = pos.getZ(i);
+    const yNorm = Math.max(-0.1, Math.min(1, vy / 1450));
+    const vDir = new THREE.Vector3(vx, vy, vz).normalize();
+    const sunAlign = Math.max(0, vDir.dot(sunDir));
+
+    // Golden-hour palette: warm apricot-gold horizon -> turquoise-azure mid-sky -> deep cerulean zenith!
     let r;
     let g;
     let b;
-    if (yNorm < 0.22) {
-      const t = Math.max(0, (yNorm + 0.05) / 0.27);
-      r = 0.96 * (1 - t) + 0.44 * t;
-      g = 0.86 * (1 - t) + 0.74 * t;
-      b = 0.68 * (1 - t) + 0.93 * t;
+    if (yNorm < 0.085) {
+      const t = Math.max(0, (yNorm + 0.02) / 0.105);
+      r = 0.99 * (1 - t) + 0.48 * t;
+      g = 0.75 * (1 - t) + 0.72 * t;
+      b = 0.44 * (1 - t) + 0.92 * t;
+    } else if (yNorm < 0.26) {
+      const t = (yNorm - 0.085) / 0.175;
+      r = 0.48 * (1 - t) + 0.14 * t;
+      g = 0.72 * (1 - t) + 0.48 * t;
+      b = 0.92 * (1 - t) + 0.86 * t;
     } else {
-      const t = Math.min(1, (yNorm - 0.22) / 0.78);
-      r = 0.44 * (1 - t) + 0.14 * t;
-      g = 0.74 * (1 - t) + 0.45 * t;
-      b = 0.93 * (1 - t) + 0.82 * t;
+      const t = Math.min(1, (yNorm - 0.26) / 0.55);
+      r = 0.14 * (1 - t) + 0.06 * t;
+      g = 0.48 * (1 - t) + 0.24 * t;
+      b = 0.86 * (1 - t) + 0.58 * t;
     }
-    colors[i * 3] = r;
-    colors[i * 3 + 1] = g;
-    colors[i * 3 + 2] = b;
+
+    // Warm golden solar scatter glow around the Northwest golden-hour sun
+    const glow = Math.pow(sunAlign, 7) * 0.42;
+    colors[i * 3] = Math.min(1, r + glow * 1.1);
+    colors[i * 3 + 1] = Math.min(1, g + glow * 0.78);
+    colors[i * 3 + 2] = Math.min(1, b + glow * 0.25);
   }
   skyGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
@@ -84,19 +146,52 @@ function createSunlitSkyDome() {
     vertexColors: true,
     side: THREE.BackSide,
     depthWrite: false,
+    fog: false,
   });
 
   const dome = new THREE.Mesh(skyGeo, skyMat);
   dome.name = 'SunlitSkyDome';
 
-  // Glowing golden sun disc in the Northwest-West golden-hour sky
-  const sunDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(46, 24),
-    new THREE.MeshBasicMaterial({ color: 0xfff3c4, depthWrite: false })
+  // Stylized Golden-Hour Cloud Ribbon Cylinder ringing the horizon skyline
+  const cloudCyl = new THREE.Mesh(
+    new THREE.CylinderGeometry(1280, 1280, 340, 40, 1, true),
+    new THREE.MeshBasicMaterial({
+      map: createCloudBandTexture(),
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+    })
   );
-  sunDisc.position.set(-540, 460, -760);
-  sunDisc.lookAt(0, 0, 0);
-  dome.add(sunDisc);
+  cloudCyl.position.y = 205;
+  dome.add(cloudCyl);
+
+  // Visible Glowing Golden-Hour Sun Disc & Soft Corona Halo in the Northwest sky
+  const sunPos = new THREE.Vector3(-330, 185, -820);
+  const coronaCanvas = document.createElement('canvas');
+  coronaCanvas.width = 128;
+  coronaCanvas.height = 128;
+  const cctx = coronaCanvas.getContext('2d');
+  const grad = cctx.createRadialGradient(64, 64, 8, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255, 250, 224, 1)');
+  grad.addColorStop(0.28, 'rgba(255, 214, 128, 0.65)');
+  grad.addColorStop(1, 'rgba(255, 180, 88, 0)');
+  cctx.fillStyle = grad;
+  cctx.fillRect(0, 0, 128, 128);
+
+  const sunHalo = new THREE.Mesh(
+    new THREE.PlaneGeometry(240, 240),
+    new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(coronaCanvas),
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+    })
+  );
+  sunHalo.position.copy(sunPos);
+  sunHalo.lookAt(0, 0, 0);
+  dome.add(sunHalo);
 
   return dome;
 }
@@ -229,10 +324,11 @@ export function applyDeterministicStagePreset(sim, shotParam) {
     // Shot 4: On-Foot Alpine Summit Discovery & Landmark Relay Task Completion looking back across the entire world!
     sim.isDriving = false;
     sim.explorer.setVisible(true);
-    // Park Rover visibly down at Solis Upper Trailhead while Explorer stands on the elevated 111.5m Crown Summit Mesa!
+    // Park Rover visibly down at Solis Upper Trailhead while Explorer stands clearly beside the Astrolabe on the stone Summit Terrace!
     sim.rover.snapToGround(126.0, -246.0, 2.5, true);
-    sim.explorer.snapToSurface(193.2, -271.2, true);
-    sim.explorer.yaw = -2.48; // Facing Southwest across the glowing relay & grand archipelago vista!
+    sim.explorer.snapToSurface(199.4, -269.2, true);
+    sim.explorer.position.y += 0.78; // Stand atop the stone-and-brass summit terrace slab
+    sim.explorer.yaw = -2.35;
     sim.explorer.syncTransform();
 
     for (const id of ['helios_viaduct', 'pharos_lighthouse', 'zenith_spire']) {
@@ -249,18 +345,18 @@ export function applyDeterministicStagePreset(sim, shotParam) {
     sim.taskManager.triggerDiscoveryToast(
       'ARCHIPELAGO SURVEY COMPLETE · 3/3 RELAYS',
       'ZENITH ASTRAL SPIRE CALIBRATED (112m)',
-      'Horizon triangulation locked across Helios Viaduct, Pharos Beacon & Aurelia Sound',
+      'Horizon triangulation beams locked across Helios Viaduct & Pharos Beacon',
       0,
       99
     );
 
     sim.planner.setDestinationLandmark('helios_viaduct', sim.explorer.position);
 
-    // Summit Mesa cliff-rim camera framing Explorer + glowing Astrolabe Relay overlooking Trailhead Rover, Switchbacks, Helios Viaduct, Bay & Pharos Lighthouse!
+    // Elevated Summit Terrace camera angled down so stone parapet, Explorer & sleek triangulation beams frame the crystal-clear valley, Rover, Viaduct & Bay!
     sim.cameraCtrl.setImmediatePose(
-      new THREE.Vector3(201.8, 118.2, -278.8),
-      new THREE.Vector3(24.0, 18.0, -24.0),
-      59
+      new THREE.Vector3(203.2, 123.4, -279.6),
+      new THREE.Vector3(32.0, 11.0, -16.0),
+      58
     );
     sim.cameraCtrl.manualOrbitHoldTimer = 99;
   }
@@ -312,9 +408,13 @@ export function stepOpenWorldSimulation(sim, dt) {
   syncHudPanelsAndWorldLabels(sim.hud, sim);
   sim.hud.consumeFrameOneShots();
 
-  // Keep directional shadow frustum centered around active player/rover for razor-sharp shadows
-  sim.sunLight.position.set(activePos.x - 135, activePos.y + 175, activePos.z + 95);
-  sim.sunLight.target.position.copy(activePos);
+  // Center directional golden-hour shadow frustum on the camera's near/mid vista for crisp real shadows!
+  const camDir = new THREE.Vector3();
+  sim.cameraCtrl.camera.getWorldDirection(camDir);
+  const shadowFocus = sim.cameraCtrl.camera.position.clone().addScaledVector(camDir, 36);
+  shadowFocus.y = activePos.y;
+  sim.sunLight.position.set(shadowFocus.x - 155, shadowFocus.y + 92, shadowFocus.z - 125);
+  sim.sunLight.target.position.copy(shadowFocus);
   sim.sunLight.target.updateMatrixWorld();
 
   sim.renderer.render(sim.scene, sim.cameraCtrl.camera);
@@ -337,26 +437,27 @@ export function bootSolsticeOpenWorld() {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  // Crisp sunlit coastal clarity that keeps far horizon peaks & beacons bold at 256x160!
-  scene.fog = new THREE.FogExp2(0xd2ecfa, 0.00028);
+  // Warm golden-hour atmospheric distance mist that keeps far peaks & lighthouse richly legible!
+  scene.fog = new THREE.FogExp2(0xebd8bc, 0.00024);
 
   scene.add(createSunlitSkyDome());
 
-  const hemiLight = new THREE.HemisphereLight(0xdff4ff, 0x3b5c30, 0.68);
+  const hemiLight = new THREE.HemisphereLight(0xcbe8ff, 0x4b5932, 0.54);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0xfff1d6, 2.38);
-  sunLight.position.set(-160, 195, 110);
+  const sunLight = new THREE.DirectionalLight(0xffe7bd, 2.75);
+  sunLight.position.set(-165, 96, -125);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
-  sunLight.shadow.camera.near = 10;
+  sunLight.shadow.camera.near = 8;
   sunLight.shadow.camera.far = 420;
-  const d = 115;
+  const d = 92;
   sunLight.shadow.camera.left = -d;
   sunLight.shadow.camera.right = d;
   sunLight.shadow.camera.top = d;
   sunLight.shadow.camera.bottom = -d;
-  sunLight.shadow.bias = -0.0006;
+  sunLight.shadow.bias = -0.00035;
+  sunLight.shadow.normalBias = 0.028;
   scene.add(sunLight);
   scene.add(sunLight.target);
 

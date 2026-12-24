@@ -176,16 +176,86 @@ export function resolveNamedRegion(x, z) {
   return 'AURELIA SOUND PENINSULA';
 }
 
+function createTerrainDetailCanvasTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+
+  // Neutral-warm base (~0.95 luminance) so vertex biome colors stay vibrant while gaining crisp micro-detail
+  ctx.fillStyle = '#f2f0e8';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle diagonal sandstone/granite strata bands
+  for (let y = 0; y < 512; y += 8) {
+    ctx.fillStyle = y % 16 === 0 ? 'rgba(255, 250, 236, 0.22)' : 'rgba(120, 110, 92, 0.08)';
+    ctx.fillRect(0, y, 512, 3);
+  }
+
+  // Deterministic grass-blade tufts, pebble grain & tiny sunlit wildflower speckles
+  for (let i = 0; i < 3400; i++) {
+    const px = (i * 173 + (i % 37) * 29) & 511;
+    const py = (i * 293 + (i % 53) * 17) & 511;
+    if (i % 19 === 0) {
+      // Warm golden-ivory wildflower / mica speckle
+      ctx.fillStyle = 'rgba(255, 246, 200, 0.55)';
+      ctx.fillRect(px, py, 3, 3);
+    } else if (i % 3 === 0) {
+      // Crisp dark turf blade / rock pore
+      ctx.fillStyle = 'rgba(65, 78, 58, 0.16)';
+      ctx.fillRect(px, py, 2, 5);
+    } else {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+      ctx.fillRect(px, py, 2, 4);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(42, 42);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createOceanShimmerTextures() {
+  const size = 256;
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bctx = bumpCanvas.getContext('2d');
+  bctx.fillStyle = '#808080';
+  bctx.fillRect(0, 0, size, size);
+
+  for (let y = 0; y < size; y += 3) {
+    for (let x = 0; x < size; x += 4) {
+      const wave =
+        Math.sin((x / size) * Math.PI * 8 + Math.cos((y / size) * Math.PI * 4) * 1.4) * 0.5 +
+        Math.cos((y / size) * Math.PI * 12 + (x / size) * Math.PI * 2) * 0.5;
+      const lum = Math.round(128 + wave * 95);
+      bctx.fillStyle = `rgb(${lum},${lum},${lum})`;
+      bctx.fillRect(x, y, 4, 3);
+    }
+  }
+
+  const bumpTex = new THREE.CanvasTexture(bumpCanvas);
+  bumpTex.wrapS = THREE.RepeatWrapping;
+  bumpTex.wrapT = THREE.RepeatWrapping;
+  bumpTex.repeat.set(46, 46);
+  return bumpTex;
+}
+
 /**
- * Generates the high-resolution vertex-colored archipelago terrain mesh with subtle topographic
- * contour bands so elevation changes and ridges read crisply both close-up and at 256x160 scale.
+ * Generates the high-resolution textured & vertex-colored archipelago terrain mesh with topographic
+ * contour bands and procedural grass/strata CanvasTexture so terrain never looks like flat clay.
  */
-export function buildArchipelagoTerrainMesh(segments = 224) {
+export function buildArchipelagoTerrainMesh(segments = 256) {
   const size = WORLD_HALF_SIZE * 2;
   const geo = new THREE.PlaneGeometry(size, size, segments, segments);
   geo.rotateX(-Math.PI / 2);
 
   const pos = geo.attributes.position;
+  const uvs = geo.attributes.uv;
   const colors = new Float32Array(pos.count * 3);
 
   for (let i = 0; i < pos.count; i++) {
@@ -193,6 +263,7 @@ export function buildArchipelagoTerrainMesh(segments = 224) {
     const z = pos.getZ(i);
     const y = sampleTerrainHeight(x, z);
     pos.setY(i, y);
+    uvs.setXY(i, (x + WORLD_HALF_SIZE) / size, (z + WORLD_HALF_SIZE) / size);
   }
 
   geo.computeVertexNormals();
@@ -208,22 +279,27 @@ export function buildArchipelagoTerrainMesh(segments = 224) {
     const biome = classifySurfaceBiome(x, z, y, slopeDeg);
     let [r, g, b] = biome.rgb;
 
-    // Subtle elevation contour bands (every 8m) for unmistakable open-world relief readability
-    if (y > 1.5 && y < 78) {
-      const contour = Math.abs(((y % 8) + 8) % 8 - 4);
-      const bandBoost = contour < 0.38 ? 0.91 : 1.0 + (y * 0.0012);
+    // Micro-dithered organic color variation + 7m contour relief shading
+    const micro = Math.sin(x * 0.19 + z * 0.17) * 0.045 + Math.cos(x * 0.07 - z * 0.11) * 0.035;
+    r += micro * 0.6;
+    g += micro * 0.85;
+    b += micro * 0.4;
+
+    if (y > 1.5 && y < 86) {
+      const contour = Math.abs((((y % 7) + 7) % 7) - 3.5);
+      const bandBoost = contour < 0.34 ? 0.88 : 1.0 + y * 0.0011;
       r *= bandBoost;
       g *= bandBoost;
       b *= bandBoost;
     }
 
-    // Road shoulder gravel tint so highway embankments blend naturally into grassy hills
+    // Warm gravel shoulder blend beside paved highways
     const grade = sampleRoadAndTrailGrading(x, z);
-    if (grade.roadDist < 8.8 && y > 0.2) {
-      const shoulder = 1 - smoothstep(5.2, 8.8, grade.roadDist);
-      r = r * (1 - shoulder * 0.55) + 0.74 * (shoulder * 0.55);
-      g = g * (1 - shoulder * 0.55) + 0.61 * (shoulder * 0.55);
-      b = b * (1 - shoulder * 0.55) + 0.43 * (shoulder * 0.55);
+    if (grade.roadDist < 9.2 && y > 0.2) {
+      const shoulder = 1 - smoothstep(5.4, 9.2, grade.roadDist);
+      r = r * (1 - shoulder * 0.6) + 0.78 * (shoulder * 0.6);
+      g = g * (1 - shoulder * 0.6) + 0.63 * (shoulder * 0.6);
+      b = b * (1 - shoulder * 0.6) + 0.43 * (shoulder * 0.6);
     }
 
     colors[i * 3] = Math.min(1, Math.max(0, r));
@@ -234,10 +310,11 @@ export function buildArchipelagoTerrainMesh(segments = 224) {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
   const mat = new THREE.MeshStandardMaterial({
+    map: createTerrainDetailCanvasTexture(),
     vertexColors: true,
-    roughness: 0.84,
-    metalness: 0.03,
-    flatShading: true,
+    roughness: 0.82,
+    metalness: 0.02,
+    flatShading: false,
   });
 
   const mesh = new THREE.Mesh(geo, mat);
@@ -248,9 +325,9 @@ export function buildArchipelagoTerrainMesh(segments = 224) {
 }
 
 /**
- * Builds the sparkling stylized turquoise-to-azure sea plane with depth-reactive shoreline foam rings.
+ * Builds the specular golden-hour ocean plane with ripple bump-shimmer and multi-ring white shoreline foam.
  */
-export function buildStylizedOceanAndFoam(segments = 150) {
+export function buildStylizedOceanAndFoam(segments = 192) {
   const oceanSize = WORLD_HALF_SIZE * 3.4;
   const geo = new THREE.PlaneGeometry(oceanSize, oceanSize, segments, segments);
   geo.rotateX(-Math.PI / 2);
@@ -271,25 +348,30 @@ export function buildStylizedOceanAndFoam(segments = 150) {
     const depth = Math.max(0, WATER_LEVEL_Y - groundY);
     baseDepths[i] = depth;
 
-    // Foam rim -> vibrant turquoise lagoon -> rich sapphire open sound
-    let r = 0.07;
-    let g = 0.48;
-    let b = 0.68;
+    // Bright white shoreline surf contour -> luminous tropical turquoise shoal -> rich cobalt-cerulean sea
+    let r = 0.05;
+    let g = 0.42;
+    let b = 0.66;
 
-    if (depth < 0.75 && groundY <= 0.4) {
-      r = 0.82;
+    if (depth < 1.15 && groundY <= 0.45) {
+      r = 0.96;
+      g = 0.99;
+      b = 1.0;
+    } else if (depth < 2.3 && groundY <= 0.2 && Math.sin(depth * 9.5) > 0.15) {
+      // Secondary outer surf ripple line!
+      r = 0.76;
       g = 0.96;
       b = 0.97;
-    } else if (depth < 3.6) {
-      const t = depth / 3.6;
-      r = 0.24 * (1 - t) + 0.1 * t;
-      g = 0.84 * (1 - t) + 0.62 * t;
-      b = 0.82 * (1 - t) + 0.74 * t;
+    } else if (depth < 4.5) {
+      const t = (depth - 1.15) / 3.35;
+      r = 0.18 * (1 - t) + 0.08 * t;
+      g = 0.85 * (1 - t) + 0.58 * t;
+      b = 0.84 * (1 - t) + 0.74 * t;
     } else {
-      const t = Math.min(1, (depth - 3.6) / 11.0);
-      r = 0.1 * (1 - t) + 0.05 * t;
-      g = 0.62 * (1 - t) + 0.39 * t;
-      b = 0.74 * (1 - t) + 0.62 * t;
+      const t = Math.min(1, (depth - 4.5) / 11.0);
+      r = 0.08 * (1 - t) + 0.04 * t;
+      g = 0.58 * (1 - t) + 0.33 * t;
+      b = 0.74 * (1 - t) + 0.58 * t;
     }
 
     colors[i * 3] = r;
@@ -300,18 +382,22 @@ export function buildStylizedOceanAndFoam(segments = 150) {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.userData.baseDepths = baseDepths;
 
+  const waveBump = createOceanShimmerTextures();
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.22,
-    metalness: 0.12,
+    bumpMap: waveBump,
+    bumpScale: 0.38,
+    roughness: 0.13,
+    metalness: 0.26,
     transparent: true,
-    opacity: 0.89,
+    opacity: 0.92,
   });
 
   const oceanMesh = new THREE.Mesh(geo, mat);
   oceanMesh.position.y = WATER_LEVEL_Y;
   oceanMesh.name = 'AureliaOcean';
   oceanMesh.receiveShadow = true;
+  oceanMesh.userData.waveBump = waveBump;
   return oceanMesh;
 }
 
@@ -322,9 +408,12 @@ export function animateOceanWaves(oceanMesh, elapsedSec) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
     const swell =
-      Math.sin(x * 0.035 + elapsedSec * 1.5) * 0.11 +
-      Math.cos(z * 0.042 - elapsedSec * 1.2) * 0.09;
+      Math.sin(x * 0.038 + elapsedSec * 1.6) * 0.12 +
+      Math.cos(z * 0.044 - elapsedSec * 1.3) * 0.09;
     pos.setY(i, swell);
   }
   pos.needsUpdate = true;
+  if (oceanMesh.userData.waveBump) {
+    oceanMesh.userData.waveBump.offset.set(elapsedSec * 0.018, elapsedSec * 0.012);
+  }
 }

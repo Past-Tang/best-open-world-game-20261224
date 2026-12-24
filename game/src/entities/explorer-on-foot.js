@@ -59,13 +59,13 @@ export class ExplorerOnFoot {
       emissiveIntensity: 1.1,
     });
 
-    // Contact shadow disc for crisp visual grounding on roads, overlooks, and mountain stairs
+    // Subtle AO disc so real crisp directional sun shadow dominates on road & stone terrace
     const shadowDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(0.68, 18),
+      new THREE.CircleGeometry(0.54, 16),
       new THREE.MeshBasicMaterial({
         color: 0x09131d,
         transparent: true,
-        opacity: 0.38,
+        opacity: 0.15,
         depthWrite: false,
       })
     );

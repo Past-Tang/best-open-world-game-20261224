@@ -231,21 +231,20 @@ function drawCompassRibbon(canvas, cameraYaw, activePos) {
   ctx.textAlign = 'center';
   for (const c of cardinals) {
     const diff = angleDiff(c.ang, heading);
-    if (Math.abs(diff) > fovSpan * 0.55) continue;
     const x = w * 0.5 + (diff / fovSpan) * w;
+    if (x < 22 || x > w - 22) continue;
     ctx.fillStyle = c.gold ? '#ffbe4f' : '#bfd2e2';
     ctx.font = c.gold ? 'bold 12px sans-serif' : 'bold 10.5px sans-serif';
     ctx.fillText(c.label, x, 16);
     ctx.fillRect(x - 1, 21, 2, 6);
   }
 
-  // Landmark bearing pips along compass bottom rail
+  // Landmark bearing pips along compass bottom rail with safe 20px horizontal margin
   for (const lm of LANDMARK_REGISTRY) {
     if (!lm.isPrimaryRelay) continue;
     const brg = Math.atan2(lm.x - activePos.x, -(lm.z - activePos.z));
     const diff = angleDiff(brg, heading);
-    const clamped = Math.max(-0.48, Math.min(0.48, diff / fovSpan));
-    const x = w * 0.5 + clamped * w;
+    const x = Math.max(20, Math.min(w - 20, w * 0.5 + (diff / fovSpan) * w));
     ctx.fillStyle = '#47efe2';
     ctx.beginPath();
     ctx.arc(x, 29, 3.6, 0, Math.PI * 2);

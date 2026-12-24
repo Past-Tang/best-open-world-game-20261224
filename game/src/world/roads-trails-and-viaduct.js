@@ -378,35 +378,56 @@ function createRibbonGeometry(samples, halfWidth, heightFn, yOffset, skipFn = nu
 
 function createPavedHighwayTexture() {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
+  canvas.width = 512;
+  canvas.height = 512;
   const ctx = canvas.getContext('2d');
 
-  // Warm terracotta-ochre roadbed that pops unmistakably against emerald ridges & turquoise water
-  ctx.fillStyle = '#d9893c';
-  ctx.fillRect(0, 0, 256, 256);
+  // Rich warm sandstone-ochre highway base
+  ctx.fillStyle = '#d48236';
+  ctx.fillRect(0, 0, 512, 512);
 
-  // Subtle aggregate grain
-  for (let i = 0; i < 420; i++) {
-    const gx = (i * 73) % 256;
-    const gy = (i * 137) % 256;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 224, 175, 0.14)' : 'rgba(115, 58, 20, 0.14)';
-    ctx.fillRect(gx, gy, 3, 3);
+  // Subtle dual-lane tire-track wear grooves for realistic road feel
+  const drawTireTrack = (cx) => {
+    const grad = ctx.createLinearGradient(cx - 46, 0, cx + 46, 0);
+    grad.addColorStop(0, 'rgba(92, 46, 16, 0)');
+    grad.addColorStop(0.32, 'rgba(84, 42, 15, 0.22)');
+    grad.addColorStop(0.5, 'rgba(92, 46, 16, 0.08)');
+    grad.addColorStop(0.68, 'rgba(84, 42, 15, 0.22)');
+    grad.addColorStop(1, 'rgba(92, 46, 16, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(cx - 46, 0, 92, 512);
+  };
+  drawTireTrack(148);
+  drawTireTrack(364);
+
+  // Aggregate stone grit & warm strata flecks
+  for (let i = 0; i < 1200; i++) {
+    const gx = (i * 149 + (i % 19) * 13) & 511;
+    const gy = (i * 277 + (i % 31) * 7) & 511;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 232, 188, 0.18)' : 'rgba(96, 46, 14, 0.18)';
+    ctx.fillRect(gx, gy, 4, 4);
   }
 
-  // Crisp ivory outer edge curbing stripes
-  ctx.fillStyle = '#fff3d1';
-  ctx.fillRect(10, 0, 14, 256);
-  ctx.fillRect(232, 0, 14, 256);
+  // Dressed sandstone outer shoulder curbing + crisp ivory edge lines
+  ctx.fillStyle = '#b96928';
+  ctx.fillRect(0, 0, 20, 512);
+  ctx.fillRect(492, 0, 20, 512);
+  ctx.fillStyle = '#fff8e6';
+  ctx.fillRect(20, 0, 22, 512);
+  ctx.fillRect(470, 0, 22, 512);
 
-  // Warm gold dashed centerline
-  ctx.fillStyle = '#ffe184';
-  ctx.fillRect(123, 18, 10, 86);
-  ctx.fillRect(123, 146, 10, 86);
+  // Crisp bright white-ivory dashed highway centerline with dark contrast border
+  for (const yStart of [28, 284]) {
+    ctx.fillStyle = 'rgba(72, 34, 10, 0.45)';
+    ctx.fillRect(245, yStart - 3, 22, 178);
+    ctx.fillStyle = '#fffdf5';
+    ctx.fillRect(248, yStart, 16, 172);
+  }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -570,8 +591,76 @@ function buildHeliosViaductMesh(sampleTerrainHeight) {
           ay + colH * 0.5,
           az - Math.sin(yaw) * side
         );
+        col.castShadow = true;
         group.add(col);
       }
+    }
+  }
+
+  // Catenary suspension cables, vertical hanger rods & ornate glowing bridge lampposts!
+  const cableSpans = [
+    { u0: 0.02, h0: 2.2, u1: 0.34, h1: 19.2, sag: 5.5 },
+    { u0: 0.34, h0: 19.2, u1: 0.66, h1: 19.2, sag: 9.8 },
+    { u0: 0.66, h0: 19.2, u1: 0.98, h1: 2.2, sag: 5.5 },
+  ];
+  for (const side of [-6.55, 6.55]) {
+    const latX = Math.cos(yaw) * side;
+    const latZ = -Math.sin(yaw) * side;
+
+    for (const sp of cableSpans) {
+      const steps = 10;
+      let prevPt = null;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const u = sp.u0 + (sp.u1 - sp.u0) * t;
+        const deckY =
+          VIADUCT_SPAN.ay + (VIADUCT_SPAN.by - VIADUCT_SPAN.ay) * u + Math.sin(u * Math.PI) * 0.9;
+        const cy =
+          deckY + sp.h0 * (1 - t) + sp.h1 * t - Math.sin(t * Math.PI) * sp.sag;
+        const cx = VIADUCT_SPAN.ax + dx * u + latX;
+        const cz = VIADUCT_SPAN.az + dz * u + latZ;
+        const curPt = new THREE.Vector3(cx, cy, cz);
+
+        if (prevPt) {
+          const segVec = new THREE.Vector3().subVectors(curPt, prevPt);
+          const len = segVec.length();
+          const cable = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.16, 0.16, len, 6),
+            ironCableMat
+          );
+          cable.position.copy(prevPt).addScaledVector(segVec, 0.5);
+          cable.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), segVec.normalize());
+          cable.castShadow = true;
+          group.add(cable);
+        }
+
+        if (i > 0 && i < steps && cy > deckY + 1.4) {
+          const hangerH = cy - (deckY + 0.9);
+          const hanger = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.07, 0.07, hangerH, 5),
+            ironCableMat
+          );
+          hanger.position.set(cx, deckY + 0.9 + hangerH * 0.5, cz);
+          group.add(hanger);
+        }
+        prevPt = curPt;
+      }
+    }
+
+    // Glowing golden-hour bridge lampposts along both stone parapets
+    for (let k = 1; k <= 7; k++) {
+      const u = k / 8;
+      if (Math.abs(u - 0.34) < 0.04 || Math.abs(u - 0.66) < 0.04) continue;
+      const deckY =
+        VIADUCT_SPAN.ay + (VIADUCT_SPAN.by - VIADUCT_SPAN.ay) * u + Math.sin(u * Math.PI) * 0.9;
+      const lx = VIADUCT_SPAN.ax + dx * u + latX;
+      const lz = VIADUCT_SPAN.az + dz * u + latZ;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 3.3, 6), ironCableMat);
+      post.position.set(lx, deckY + 2.4, lz);
+      post.castShadow = true;
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 8), beaconGoldMat);
+      lamp.position.set(lx, deckY + 4.15, lz);
+      group.add(post, lamp);
     }
   }
 
@@ -689,6 +778,54 @@ export function buildRoadsTrailsAndViaduct(sampleTerrainHeight) {
     cap.position.set(pt.x + 2.1, y + 1.52, pt.z);
     networkGroup.add(cap);
   }
+
+  // Roadside wooden delineator posts with amber reflectors along the main ochre highway!
+  const roadsidePosts = [];
+  for (let i = 2; i < HIGHWAY_MAIN_SAMPLES.length - 2; i += 4) {
+    const cur = HIGHWAY_MAIN_SAMPLES[i];
+    if (skipViaduct(cur)) continue;
+    const prev = HIGHWAY_MAIN_SAMPLES[i - 1];
+    const next = HIGHWAY_MAIN_SAMPLES[i + 1];
+    let tx = next.x - prev.x;
+    let tz = next.z - prev.z;
+    const len = Math.hypot(tx, tz) || 1;
+    tx /= len;
+    tz /= len;
+    const nx = -tz;
+    const nz = tx;
+    for (const side of [-1, 1]) {
+      const px = cur.x + nx * side * 6.0;
+      const pz = cur.z + nz * side * 6.0;
+      roadsidePosts.push({ x: px, y: sampleTerrainHeight(px, pz), z: pz });
+    }
+  }
+  const hPostMat = new THREE.MeshStandardMaterial({ color: 0x744524, roughness: 0.82 });
+  const hReflMat = new THREE.MeshStandardMaterial({
+    color: 0xffcf60,
+    emissive: 0xe68d1c,
+    emissiveIntensity: 0.6,
+  });
+  const postInst = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.24, 1.15, 0.24),
+    hPostMat,
+    roadsidePosts.length
+  );
+  const reflInst = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.28, 0.18, 0.28),
+    hReflMat,
+    roadsidePosts.length
+  );
+  postInst.castShadow = true;
+  const dObj = new THREE.Object3D();
+  roadsidePosts.forEach((p, idx) => {
+    dObj.position.set(p.x, p.y + 0.55, p.z);
+    dObj.updateMatrix();
+    postInst.setMatrixAt(idx, dObj.matrix);
+    dObj.position.set(p.x, p.y + 1.05, p.z);
+    dObj.updateMatrix();
+    reflInst.setMatrixAt(idx, dObj.matrix);
+  });
+  networkGroup.add(postInst, reflInst);
 
   // Helios Span Viaduct across Cinnabar Gorge
   networkGroup.add(buildHeliosViaductMesh(sampleTerrainHeight));

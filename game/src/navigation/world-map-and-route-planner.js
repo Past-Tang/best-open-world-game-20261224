@@ -403,16 +403,15 @@ export class CartographicMapAndRoutePlanner {
     ring.position.y = 0.28;
 
     const pillar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.45, 1.45, 68, 16, 1, true),
+      new THREE.CylinderGeometry(0.12, 0.22, 62, 10, 1, true),
       new THREE.MeshBasicMaterial({
         color: 0x4df7ea,
         transparent: true,
-        opacity: 0.24,
+        opacity: 0.55,
         depthWrite: false,
-        side: THREE.DoubleSide,
       })
     );
-    pillar.position.y = 34;
+    pillar.position.y = 31;
 
     this.destRing = ring;
     this.destMarkerGroup.add(ring, pillar);
@@ -787,25 +786,25 @@ export function drawFullCartographicWorldMap(
   const samples = planner.routeSamples;
   if (samples.length < 2) return;
 
-  const maxH = 105;
+  const maxH = 128;
   ectx.fillStyle = 'rgba(71, 239, 226, 0.16)';
   ectx.beginPath();
-  ectx.moveTo(10, eh - 14);
+  ectx.moveTo(14, eh - 12);
   for (let i = 0; i < samples.length; i++) {
-    const x = 10 + (i / (samples.length - 1)) * (ew - 20);
-    const y = eh - 14 - (Math.max(0, samples[i].y) / maxH) * (eh - 28);
+    const x = 14 + (i / (samples.length - 1)) * (ew - 28);
+    const y = eh - 12 - (Math.max(0, samples[i].y) / maxH) * (eh - 34);
     ectx.lineTo(x, y);
   }
-  ectx.lineTo(ew - 10, eh - 14);
+  ectx.lineTo(ew - 14, eh - 12);
   ectx.closePath();
   ectx.fill();
 
   // Color-code segments: Cyan/Amber for 4x4 drivable road/ford, Coral for steep foot-only ascent
   for (let i = 1; i < samples.length; i++) {
-    const x0 = 10 + ((i - 1) / (samples.length - 1)) * (ew - 20);
-    const y0 = eh - 14 - (Math.max(0, samples[i - 1].y) / maxH) * (eh - 28);
-    const x1 = 10 + (i / (samples.length - 1)) * (ew - 20);
-    const y1 = eh - 14 - (Math.max(0, samples[i].y) / maxH) * (eh - 28);
+    const x0 = 14 + ((i - 1) / (samples.length - 1)) * (ew - 28);
+    const y0 = eh - 12 - (Math.max(0, samples[i - 1].y) / maxH) * (eh - 34);
+    const x1 = 14 + (i / (samples.length - 1)) * (ew - 28);
+    const y1 = eh - 12 - (Math.max(0, samples[i].y) / maxH) * (eh - 34);
     const isFoot = samples[i].surfaceType === 'foot_trail' || samples[i].y > 60;
     ectx.strokeStyle = isFoot ? '#ff8854' : '#47efe2';
     ectx.lineWidth = 2.6;
@@ -815,11 +814,11 @@ export function drawFullCartographicWorldMap(
     ectx.stroke();
   }
 
-  ectx.fillStyle = '#bfd0de';
+  ectx.fillStyle = '#d4e4f2';
   ectx.font = 'bold 9.5px sans-serif';
-  ectx.fillText(`START ${Math.round(samples[0].y)}m`, 10, 12);
+  ectx.fillText(`START ${Math.round(samples[0].y)}m`, 14, 15);
   ectx.textAlign = 'right';
-  ectx.fillText(`TARGET ${Math.round(samples[samples.length - 1].y)}m`, ew - 10, 12);
+  ectx.fillText(`TARGET ${Math.round(samples[samples.length - 1].y)}m`, ew - 14, 15);
   ectx.textAlign = 'left';
 }
 

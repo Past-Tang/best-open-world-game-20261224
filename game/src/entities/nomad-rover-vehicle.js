@@ -9,6 +9,25 @@ import {
 } from '../world/terrain-and-biomes.js';
 import { queryRoadAndBridgeSurface } from '../world/roads-trails-and-viaduct.js';
 
+function createTireTreadTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#1c222b';
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillStyle = '#2d3746';
+  for (let y = 0; y < 128; y += 16) {
+    ctx.fillRect(8, y, 48, 9);
+    ctx.fillRect(72, y + 8, 48, 9);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 3);
+  return tex;
+}
+
 export class NomadRoverVehicle {
   constructor(scene) {
     this.scene = scene;
@@ -71,32 +90,33 @@ export class NomadRoverVehicle {
       metalness: 0.55,
     });
     const tireMat = new THREE.MeshStandardMaterial({
-      color: 0x1a2028,
-      roughness: 0.88,
+      map: createTireTreadTexture(),
+      color: 0x242c36,
+      roughness: 0.82,
     });
     const rimGoldMat = new THREE.MeshStandardMaterial({
       color: 0xefc063,
-      roughness: 0.35,
-      metalness: 0.65,
+      roughness: 0.32,
+      metalness: 0.68,
     });
     const headlightMat = new THREE.MeshStandardMaterial({
       color: 0xfff8d2,
       emissive: 0xffe07d,
-      emissiveIntensity: 1.35,
+      emissiveIntensity: 1.55,
     });
     this.taillightMat = new THREE.MeshStandardMaterial({
       color: 0xff3b2f,
       emissive: 0xd91e18,
-      emissiveIntensity: 0.75,
+      emissiveIntensity: 0.8,
     });
 
-    // Ground contact shadow beneath the rover
+    // Subtle under-chassis ambient contact occlusion (lets real crisp directional sun shadow shine!)
     const shadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.8, 4.9),
+      new THREE.PlaneGeometry(2.3, 4.2),
       new THREE.MeshBasicMaterial({
         color: 0x071019,
         transparent: true,
-        opacity: 0.44,
+        opacity: 0.16,
         depthWrite: false,
       })
     );
@@ -158,22 +178,49 @@ export class NomadRoverVehicle {
     );
     radarDish.position.set(0.46, 1.88, -0.2);
     radarDish.rotation.x = 0.35;
-    this.chassisGroup.add(radarDish);
+    radarDish.castShadow = true;
 
-    // Front bullbar & twin glowing headlights
+    const jerryCan = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.42, 0.44),
+      new THREE.MeshStandardMaterial({ color: 0xc9382b, roughness: 0.48 })
+    );
+    jerryCan.position.set(0.54, 1.86, -0.92);
+    jerryCan.castShadow = true;
+
+    const sideAwning = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.11, 2.1, 10),
+      new THREE.MeshStandardMaterial({ color: 0x425669, roughness: 0.6 })
+    );
+    sideAwning.rotation.x = Math.PI / 2;
+    sideAwning.position.set(-0.96, 1.66, -0.35);
+    this.chassisGroup.add(radarDish, jerryCan, sideAwning);
+
+    // Front bullbar, twin glowing headlights & warm volumetric headlight beams
     const bullbar = new THREE.Mesh(new THREE.BoxGeometry(2.22, 0.42, 0.28), trimSlateMat);
     bullbar.position.set(0, 0.38, 2.2);
+    bullbar.castShadow = true;
     this.chassisGroup.add(bullbar);
+
+    const beamConeMat = new THREE.MeshBasicMaterial({
+      color: 0xffe9a6,
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
 
     for (const side of [-0.72, 0.72]) {
       const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.12, 12), headlightMat);
       lamp.rotation.x = Math.PI / 2;
       lamp.position.set(side, 0.64, 2.13);
-      this.chassisGroup.add(lamp);
+
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.95, 6.2, 12, 1, true), beamConeMat);
+      cone.rotation.x = -Math.PI / 2;
+      cone.position.set(side, 0.52, 5.2);
 
       const tail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.2, 0.1), this.taillightMat);
       tail.position.set(side, 0.64, -2.13);
-      this.chassisGroup.add(tail);
+      this.chassisGroup.add(lamp, cone, tail);
     }
 
     // Rear-mounted full-size spare tire
