@@ -54,7 +54,13 @@ export function sampleRawArchipelagoHeight(x, z) {
 
   // Crescent Turquoise Bay (carved west of the highway between Suncrest & Pharos Headland)
   h -= 24.5 * gaussian2D(x, z, -118, 72, 112, 92);
-  h -= 18.0 * gaussian2D(x, z, -235, 38, 105, 86);
+  h -= 20.5 * gaussian2D(x, z, -215, 22, 118, 96);
+
+  // Outer Solis Coral Atoll: ring-reef island & central sanctuary islet in the western open strait!
+  const atollR = Math.hypot(x + 212, z - 18);
+  const coralRing = Math.exp(-Math.pow((atollR - 30) / 11.5, 2)) * 13.8;
+  const sanctuaryIsle = 15.2 * gaussian2D(x, z, -212, 18, 13.5, 13.5);
+  h += coralRing + sanctuaryIsle;
 
   // Cinnabar River Gorge cutting East-West directly underneath Helios Span Viaduct
   const gorgeCenterZ = -30 + 16 * Math.sin(x * 0.0085);
@@ -135,45 +141,62 @@ export function sampleTerrainSlopeAndNormal(x, z, step = 1.1) {
  * and region discovery banners.
  */
 export function classifySurfaceBiome(x, z, height = sampleTerrainHeight(x, z), slopeDeg = 0) {
-  if (height < -2.6) return { id: 'deep_water', label: 'AURELIA SOUND', rgb: [0.06, 0.43, 0.62] };
-  if (height < 0.05) return { id: 'turquoise_shoal', label: 'TURQUOISE SHOAL', rgb: [0.16, 0.78, 0.76] };
-  if (height < 3.2 && slopeDeg < 22) return { id: 'golden_cove', label: 'GOLDEN SAND COVE', rgb: [0.93, 0.8, 0.49] };
+  if (height < -2.6) return { id: 'deep_water', label: 'AURELIA SOUND', rgb: [0.05, 0.41, 0.63] };
+  if (height < 0.05) return { id: 'turquoise_shoal', label: 'TURQUOISE LAGOON', rgb: [0.13, 0.82, 0.8] };
 
-  // Warm cinnabar canyon rock walls along the central gorge
+  // Biome 3: Outer Coral Atoll & Tropical Shoal Beaches
+  const nearAtoll = Math.hypot(x + 212, z - 18) < 56;
+  if (nearAtoll || (height < 3.5 && slopeDeg < 23)) {
+    return {
+      id: 'coral_atoll',
+      label: nearAtoll ? 'SOLIS CORAL ATOLL' : 'CORAL SAND COVE',
+      rgb: nearAtoll && height > 3.2 ? [0.42, 0.74, 0.41] : [0.95, 0.82, 0.52],
+    };
+  }
+
+  // Biome 2: Red-Ochre Cinnabar Canyon & Viaduct Gorge
   const gorgeCenterZ = -30 + 16 * Math.sin(x * 0.0085);
-  if (Math.abs(z - gorgeCenterZ) < 64 && height < 29 && slopeDeg > 17) {
-    return { id: 'cinnabar_canyon', label: 'CINNABAR GORGE', rgb: [0.77, 0.33, 0.19] };
+  if (Math.abs(z - gorgeCenterZ) < 68 && height < 31 && (slopeDeg > 14 || Math.abs(z - gorgeCenterZ) < 36)) {
+    return { id: 'cinnabar_canyon', label: 'RED-OCHRE CANYON', rgb: [0.8, 0.34, 0.18] };
   }
 
-  if (height >= 76) {
-    return slopeDeg > 34
-      ? { id: 'alpine_granite', label: 'MOUNT SOLIS CRAGS', rgb: [0.46, 0.52, 0.6] }
-      : { id: 'summit_snow', label: 'CROWN SNOWCAP', rgb: [0.96, 0.98, 1.0] };
+  // Biome 5: Snow-Crowned Mount Solis Observatory & Basalt Crags
+  if (height >= 74) {
+    return slopeDeg > 33
+      ? { id: 'alpine_basalt', label: 'SOLIS BASALT CRAGS', rgb: [0.35, 0.41, 0.5] }
+      : { id: 'summit_snow', label: 'MOUNT SOLIS SNOWCAP', rgb: [0.96, 0.98, 1.0] };
+  }
+  if (height >= 53 || (x > 225 && z > 85 && slopeDeg > 16)) {
+    return { id: 'alpine_basalt', label: 'BASALT HIGHLANDS', rgb: [0.39, 0.45, 0.53] };
   }
 
-  if (height >= 53 || slopeDeg > 28) {
-    return { id: 'alpine_granite', label: 'GRANITE HIGHLANDS', rgb: [0.45, 0.5, 0.56] };
+  // Biome 4: Emerald Pine Highland Switchbacks (Northern Peninsula & Pharos Bluffs)
+  if (z < -42) {
+    return slopeDeg > 22
+      ? { id: 'warm_cliff', label: 'HIGHLAND BLUFFS', rgb: [0.64, 0.42, 0.28] }
+      : { id: 'pine_highlands', label: 'EMERALD PINE HIGHLANDS', rgb: [0.12, 0.45, 0.27] };
   }
 
-  if (slopeDeg > 19) {
-    return { id: 'warm_cliff', label: 'TERRACOTTA BLUFFS', rgb: [0.69, 0.43, 0.27] };
+  // Biome 1: Sunlit Meadow, Golden Windmill Terraces & Crescent Harbour Coast
+  const nearWindmill = Math.hypot(x + 236, z - 196) < 88;
+  if (nearWindmill && slopeDeg < 18) {
+    return { id: 'wheat_terrace', label: 'WINDMILL GOLDEN MEADOW', rgb: [0.74, 0.66, 0.26] };
   }
-
-  if (height > 30) {
-    return { id: 'pine_ridge', label: 'EMERALD PINE RIDGE', rgb: [0.14, 0.46, 0.25] };
+  if (slopeDeg > 21) {
+    return { id: 'warm_cliff', label: 'SUNCREST CLIFFS', rgb: [0.71, 0.45, 0.28] };
   }
-
-  return { id: 'coastal_meadow', label: 'COASTAL TERRACE', rgb: [0.22, 0.58, 0.28] };
+  return { id: 'sunlit_meadow', label: 'SUNLIT HARBOUR MEADOW', rgb: [0.29, 0.64, 0.25] };
 }
 
 export function resolveNamedRegion(x, z) {
-  if (Math.hypot(x - 205, z + 285) < 115) return 'MOUNT SOLIS SUMMIT';
-  if (Math.hypot(x + 175, z + 115) < 95) return 'PHAROS TIDE-GATE HEADLAND';
-  if (Math.hypot(x - 26, z + 30) < 95) return 'HELIOS SPAN & CINNABAR GORGE';
-  if (Math.hypot(x - 272, z - 136) < 95) return 'BASALT ARCH ISLAND';
-  if (Math.hypot(x + 236, z - 196) < 105) return 'VERDANT WINDMILL TERRACE';
-  if (Math.hypot(x + 45, z - 250) < 105) return 'SUNCREST OVERLOOK';
-  return 'AURELIA SOUND PENINSULA';
+  if (Math.hypot(x - 200, z + 282) < 110) return 'MOUNT SOLIS OBSERVATORY';
+  if (Math.hypot(x + 212, z - 18) < 72) return 'SOLIS CORAL ATOLL';
+  if (Math.hypot(x + 175, z + 115) < 92) return 'PHAROS TIDE-GATE HEADLAND';
+  if (Math.hypot(x + 44, z - 88) < 62) return 'CRESCENT HARBOUR VILLAGE';
+  if (Math.hypot(x - 26, z + 30) < 92) return 'HELIOS SPAN & CINNABAR GORGE';
+  if (Math.hypot(x - 272, z - 136) < 92) return 'BASALT ARCH ISLAND';
+  if (Math.hypot(x + 236, z - 196) < 102) return 'VERDANT WINDMILL TERRACE';
+  return 'SUNCREST COASTAL MEADOW';
 }
 
 function createTerrainDetailCanvasTexture() {

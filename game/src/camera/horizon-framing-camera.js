@@ -1,5 +1,5 @@
-// Weighted third-person orbit & chase camera that frames distant horizon landmarks,
-// reacts to vehicle speed/boost with dynamic FOV, and prevents terrain clipping.
+// 4-mode weighted third-person camera (On-Foot, Nomad 4x4 Rover, Crescent Sail-Skiff,
+// and Solis Wingsail Glider) framing distant horizon landmarks with terrain anti-clipping.
 
 import * as THREE from 'three';
 import { sampleTerrainHeight } from '../world/terrain-and-biomes.js';
@@ -8,8 +8,8 @@ import { queryRoadAndBridgeSurface } from '../world/roads-trails-and-viaduct.js'
 export class HorizonFramingCamera {
   constructor(aspect) {
     this.camera = new THREE.PerspectiveCamera(54, aspect, 0.4, 1850);
-    this.yaw = -0.18; // Slightly negative yaw looks North-Northeast across bay, viaduct & peak
-    this.pitch = 0.16; // Mild downward tilt that keeps the upper skyline & landmarks spacious!
+    this.yaw = -0.18;
+    this.pitch = 0.16;
     this.distance = 8.4;
     this.currentPos = new THREE.Vector3(-50, 29, 255);
     this.currentLook = new THREE.Vector3(-42, 26, 235);
@@ -18,7 +18,7 @@ export class HorizonFramingCamera {
 
   applyOrbitDelta(deltaYaw, deltaPitch) {
     this.yaw += deltaYaw;
-    this.pitch = THREE.MathUtils.clamp(this.pitch + deltaPitch, -0.14, 0.68);
+    this.pitch = THREE.MathUtils.clamp(this.pitch + deltaPitch, -0.18, 0.72);
     this.manualOrbitHoldTimer = 2.6;
   }
 
@@ -34,62 +34,69 @@ export class HorizonFramingCamera {
     const dz = camPos.z - lookTarget.z;
     const horiz = Math.hypot(dx, dz) || 1;
     this.yaw = Math.atan2(dx, dz);
-    this.pitch = THREE.MathUtils.clamp(Math.atan2(camPos.y - lookTarget.y, horiz), -0.14, 0.68);
+    this.pitch = THREE.MathUtils.clamp(Math.atan2(camPos.y - lookTarget.y, horiz), -0.18, 0.72);
   }
 }
 
 export function resolveTerrainCameraOcclusion(camX, camY, camZ) {
   const ty = sampleTerrainHeight(camX, camZ);
   const surf = queryRoadAndBridgeSurface(camX, camZ, ty, camY);
-  const minClearY = Math.max(0.9, surf.groundY + 1.35);
+  const minClearY = Math.max(1.1, surf.groundY + 1.35);
   return Math.max(camY, minClearY);
 }
 
-/**
- * Updates weighted chase/orbit camera framing for either On-Foot Explorer or Nomad 4x4 Rover.
- */
 export function updateHorizonFramingCamera(camCtrl, state, dt) {
-  const { isDriving, explorer, rover } = state;
+  const { traversalMode, explorer, rover, skiff, glider } = state;
 
   if (camCtrl.manualOrbitHoldTimer > 0) {
     camCtrl.manualOrbitHoldTimer = Math.max(0, camCtrl.manualOrbitHoldTimer - dt);
   }
 
-  let anchorPos;
-  let targetDist;
-  let lookOffsetY;
+  let anchorPos = explorer.position;
+  let targetDist = 6.9;
+  let lookOffsetY = 2.15;
   let lookAheadX = 0;
   let lookAheadZ = 0;
   let targetFov = 54;
 
-  if (isDriving) {
+  const autoChaseYaw = (headingYaw, desiredPitch, rate = 3.4) => {
+    if (camCtrl.manualOrbitHoldTimer > 0) return;
+    let diff = headingYaw + Math.PI - camCtrl.yaw;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    camCtrl.yaw += diff * Math.min(1, dt * rate);
+    camCtrl.pitch += (desiredPitch - camCtrl.pitch) * Math.min(1, dt * 2.2);
+  };
+
+  if (traversalMode === 'rover') {
     anchorPos = rover.position;
     const absSpeed = Math.abs(rover.speed);
     targetDist = 9.8 + Math.min(2.6, absSpeed * 0.085);
     lookOffsetY = 2.65;
     targetFov = 55 + Math.min(11.5, absSpeed * 0.36) + (rover.isBoosting ? 3.2 : 0);
-
-    const fwdX = Math.sin(rover.yaw);
-    const fwdZ = Math.cos(rover.yaw);
-    lookAheadX = fwdX * (3.8 + rover.speed * 0.16);
-    lookAheadZ = fwdZ * (3.8 + rover.speed * 0.16);
-
-    // Smooth auto-align chase yaw behind rover velocity when player isn't actively orbiting mouse
-    if (camCtrl.manualOrbitHoldTimer <= 0 && absSpeed > 1.4) {
-      const desiredChaseYaw = rover.speed >= -0.5 ? rover.yaw + Math.PI : rover.yaw;
-      let diff = desiredChaseYaw - camCtrl.yaw;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      camCtrl.yaw += diff * Math.min(1, dt * 3.6);
-
-      const desiredPitch = 0.17;
-      camCtrl.pitch += (desiredPitch - camCtrl.pitch) * Math.min(1, dt * 2.2);
-    }
+    lookAheadX = Math.sin(rover.yaw) * (3.8 + rover.speed * 0.16);
+    lookAheadZ = Math.cos(rover.yaw) * (3.8 + rover.speed * 0.16);
+    if (absSpeed > 1.4) autoChaseYaw(rover.speed >= -0.5 ? rover.yaw : rover.yaw + Math.PI, 0.17);
+  } else if (traversalMode === 'skiff') {
+    anchorPos = skiff.position;
+    const absSpeed = Math.abs(skiff.speed);
+    targetDist = 12.2 + Math.min(2.8, absSpeed * 0.18);
+    lookOffsetY = 3.4;
+    targetFov = 56 + Math.min(8.5, absSpeed * 0.55);
+    lookAheadX = Math.sin(skiff.yaw) * (4.2 + skiff.speed * 0.25);
+    lookAheadZ = Math.cos(skiff.yaw) * (4.2 + skiff.speed * 0.25);
+    if (absSpeed > 0.8) autoChaseYaw(skiff.yaw, 0.19, 2.8);
+  } else if (traversalMode === 'glider') {
+    anchorPos = glider.position;
+    targetDist = 9.4;
+    lookOffsetY = 1.35;
+    targetFov = 58 + Math.min(9.0, (glider.airspeed - 12) * 0.7) + (glider.inThermal ? 2.5 : 0);
+    lookAheadX = Math.sin(glider.yaw) * 6.5;
+    lookAheadZ = Math.cos(glider.yaw) * 6.5;
+    autoChaseYaw(glider.yaw, 0.22, 4.2);
   } else {
-    anchorPos = explorer.position;
     const footSpeed = Math.hypot(explorer.velocity.x, explorer.velocity.z);
     targetDist = 6.9 + Math.min(0.9, footSpeed * 0.08);
-    lookOffsetY = 2.15;
     targetFov = 53.5 + Math.min(4.0, footSpeed * 0.32);
     lookAheadX = -Math.sin(camCtrl.yaw) * 2.4;
     lookAheadZ = -Math.cos(camCtrl.yaw) * 2.4;
@@ -111,10 +118,8 @@ export function updateHorizonFramingCamera(camCtrl, state, dt) {
     anchorPos.z + lookAheadZ
   );
 
-  const posFollow = Math.min(1, dt * 9.5);
-  const lookFollow = Math.min(1, dt * 11.5);
-  camCtrl.currentPos.lerp(new THREE.Vector3(desiredCamX, safeCamY, desiredCamZ), posFollow);
-  camCtrl.currentLook.lerp(desiredLook, lookFollow);
+  camCtrl.currentPos.lerp(new THREE.Vector3(desiredCamX, safeCamY, desiredCamZ), Math.min(1, dt * 9.5));
+  camCtrl.currentLook.lerp(desiredLook, Math.min(1, dt * 11.5));
 
   camCtrl.camera.position.copy(camCtrl.currentPos);
   camCtrl.camera.lookAt(camCtrl.currentLook);

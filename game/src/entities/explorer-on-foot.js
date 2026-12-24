@@ -72,6 +72,7 @@ export class ExplorerOnFoot {
     shadowDisc.rotation.x = -Math.PI / 2;
     shadowDisc.position.y = 0.04;
     root.add(shadowDisc);
+    this.shadowDisc = shadowDisc;
 
     const bodyPivot = new THREE.Group();
     root.add(bodyPivot);
@@ -155,7 +156,16 @@ export class ExplorerOnFoot {
     antennaBeacon.position.set(0.18, 0.93, -0.04);
     this.antennaBeacon = antennaBeacon;
 
-    packGroup.add(mainPack, mapRoll, antennaWhip, antennaBeacon);
+    // Folded saffron-gold Wingsail Glider tubes strapped diagonally across backpack
+    this.foldedWingsail = new THREE.Group();
+    for (const side of [-1, 1]) {
+      const wingTube = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.05, 7), goldTrimMat);
+      wingTube.position.set(side * 0.22, 0.08, -0.17);
+      wingTube.rotation.z = side * 0.24;
+      this.foldedWingsail.add(wingTube);
+    }
+
+    packGroup.add(mainPack, mapRoll, antennaWhip, antennaBeacon, this.foldedWingsail);
     bodyPivot.add(packGroup);
 
     return root;

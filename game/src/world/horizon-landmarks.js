@@ -4,77 +4,158 @@
 import * as THREE from 'three';
 import { sampleTerrainHeight, sampleTerrainSlopeAndNormal } from './terrain-and-biomes.js';
 import { sampleRoadAndTrailGrading, VIADUCT_SPAN } from './roads-trails-and-viaduct.js';
+import { THERMAL_UPDRAFT_SITES } from '../entities/solis-wingsail-glider.js';
 
 export const LANDMARK_REGISTRY = [
   {
     id: 'helios_viaduct',
     keyNumber: 1,
-    name: 'Helios Span Relay',
+    name: 'Helios Suspension Viaduct',
     shortName: 'HELIOS VIADUCT',
-    region: 'Cinnabar Gorge',
+    region: 'Red-Ochre Canyon',
     x: 26,
     z: -30,
     baseYOffset: 28.9,
     markerHeight: 23,
     isPrimaryRelay: true,
+    showHorizonTag: true,
     relayRadius: 15,
-    description: 'Twin-arch canyon viaduct bridging the Southern Peninsula and Northern Highlands.',
+    description: 'Suspension-cabled canyon viaduct igniting Cinnabar Gorge glider thermals.',
+  },
+  {
+    id: 'coral_atoll',
+    keyNumber: 2,
+    name: 'Solis Coral Atoll Sanctuary',
+    shortName: 'CORAL ATOLL',
+    region: 'Turquoise Strait',
+    x: -212,
+    z: 18,
+    baseYOffset: null,
+    markerHeight: 22,
+    isPrimaryRelay: true,
+    showHorizonTag: true,
+    relayRadius: 16,
+    description: 'Offshore ring-atoll sanctuary reachable by Sail-Skiff or Wingsail Glider.',
   },
   {
     id: 'pharos_lighthouse',
-    keyNumber: 2,
+    keyNumber: 3,
     name: 'Pharos Tide-Gate Lighthouse',
     shortName: 'PHAROS BEACON',
-    region: 'Pharos Headland',
+    region: 'Pine Bluff',
     x: -175,
     z: -115,
     baseYOffset: null,
     markerHeight: 46,
     isPrimaryRelay: true,
+    showHorizonTag: true,
     relayRadius: 16,
-    description: 'Crimson-and-ivory coastal beacon guarding the mouth of Aurelia Sound.',
+    description: 'Crimson-and-ivory coastal beacon guarding the outer strait.',
   },
   {
     id: 'zenith_spire',
-    keyNumber: 3,
-    name: 'Zenith Astral Spire',
+    keyNumber: 4,
+    name: 'Zenith Astral Observatory',
     shortName: 'ZENITH SPIRE',
-    region: 'Mount Solis Summit',
+    region: 'Mount Solis 112m',
     x: 195,
     z: -286,
     baseYOffset: null,
     markerHeight: 44,
     isPrimaryRelay: true,
+    showHorizonTag: true,
     relayRadius: 16,
-    description: 'High-altitude astrolabe relay reachable only via the steep Mount Solis foot stairs.',
+    description: 'Summit astrolabe observatory & Wingsail Sky-Ramp crowning Mount Solis.',
+  },
+  {
+    id: 'crescent_harbour',
+    keyNumber: 5,
+    name: 'Crescent Harbour Pier',
+    shortName: 'HARBOUR PIER',
+    region: 'Sunlit Meadow',
+    x: -46,
+    z: 84,
+    baseYOffset: 1.5,
+    markerHeight: 11,
+    isPrimaryRelay: false,
+    showHorizonTag: false,
+    relayRadius: 14,
+    description: 'Coastal village quay where the playable Lateen Sail-Skiff is moored.',
   },
   {
     id: 'verdant_windmill',
-    keyNumber: 4,
+    keyNumber: 6,
     name: 'Verdant Windmill Terrace',
     shortName: 'WINDMILL RIDGE',
-    region: 'Southwestern Hills',
+    region: 'Golden Terraces',
     x: -236,
     z: 196,
     baseYOffset: null,
     markerHeight: 28,
     isPrimaryRelay: false,
+    showHorizonTag: false,
     relayRadius: 15,
-    description: 'Rolling agricultural ridge mill overlooking the western cliffs.',
+    description: 'Golden wheat-terrace windmill overlooking the southwestern sea cliffs.',
   },
   {
     id: 'basalt_arch',
-    keyNumber: 5,
+    keyNumber: 7,
     name: 'Basalt Arch Tidal Ruins',
     shortName: 'BASALT ARCH',
-    region: 'Eastern Shoal Island',
+    region: 'Eastern Shoal',
     x: 272,
     z: 136,
     baseYOffset: null,
     markerHeight: 26,
     isPrimaryRelay: false,
+    showHorizonTag: false,
     relayRadius: 15,
-    description: 'Ancient sun-dial monument beyond the shallow turquoise sandbar ford.',
+    description: 'Volcanic sea-arch monument across the shallow 4x4 sandbar ford.',
+  },
+  {
+    id: 'solis_trailhead',
+    keyNumber: 8,
+    name: 'Solis Trailhead Outpost',
+    shortName: 'TRAILHEAD CAMP',
+    region: 'Pine Switchbacks',
+    x: 126,
+    z: -246,
+    baseYOffset: null,
+    markerHeight: 14,
+    isPrimaryRelay: false,
+    showHorizonTag: false,
+    relayRadius: 14,
+    description: 'Highland 4x4 basecamp at the foot of the steep Mount Solis stairs.',
+  },
+  {
+    id: 'canyon_watchtower',
+    keyNumber: 9,
+    name: 'Cinnabar Rim Sky-Ramp',
+    shortName: 'GORGE RAMP',
+    region: 'Canyon Rim',
+    x: 48,
+    z: 58,
+    baseYOffset: null,
+    markerHeight: 14,
+    isPrimaryRelay: false,
+    showHorizonTag: false,
+    relayRadius: 14,
+    description: 'Canyon cliff glider launch deck overlooking Helios Suspension Viaduct.',
+  },
+  {
+    id: 'summit_sky_ramp',
+    keyNumber: 10,
+    name: 'Crown Summit Sky-Ramp',
+    shortName: 'SUMMIT RAMP',
+    region: 'Mount Solis 112m',
+    x: 189,
+    z: -266,
+    baseYOffset: 111.6,
+    markerHeight: 10,
+    isPrimaryRelay: false,
+    showHorizonTag: false,
+    relayRadius: 14,
+    description: 'High-altitude timber glider ramp launching across the entire archipelago.',
   },
 ];
 
@@ -97,7 +178,7 @@ export function getLandmarkWorldPosition(landmark) {
 
 function buildPharosLighthouse(animHandles) {
   const group = new THREE.Group();
-  const basePos = getLandmarkWorldPosition(LANDMARK_REGISTRY[1]);
+  const basePos = getLandmarkWorldPosition(LANDMARK_REGISTRY.find((l) => l.id === 'pharos_lighthouse'));
   group.position.set(basePos.x, basePos.y, basePos.z);
 
   const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd8cbb8, roughness: 0.82 });
@@ -183,7 +264,7 @@ function buildPharosLighthouse(animHandles) {
 
 function buildZenithAstralSpire(animHandles) {
   const group = new THREE.Group();
-  const basePos = getLandmarkWorldPosition(LANDMARK_REGISTRY[2]);
+  const basePos = getLandmarkWorldPosition(LANDMARK_REGISTRY.find((l) => l.id === 'zenith_spire'));
   group.position.set(basePos.x, basePos.y, basePos.z);
 
   const graniteMat = new THREE.MeshStandardMaterial({ color: 0xd9e1ec, roughness: 0.65 });
@@ -257,7 +338,7 @@ function buildZenithAstralSpire(animHandles) {
 
 function buildVerdantWindmill(animHandles) {
   const group = new THREE.Group();
-  const basePos = getLandmarkWorldPosition(LANDMARK_REGISTRY[3]);
+  const basePos = getLandmarkWorldPosition(LANDMARK_REGISTRY.find((l) => l.id === 'verdant_windmill'));
   group.position.set(basePos.x, basePos.y, basePos.z);
 
   const stoneMat = new THREE.MeshStandardMaterial({ color: 0xe6dac3, roughness: 0.78 });
@@ -301,7 +382,7 @@ function buildVerdantWindmill(animHandles) {
 
 function buildBasaltArchRuins(animHandles) {
   const group = new THREE.Group();
-  const basePos = getLandmarkWorldPosition(LANDMARK_REGISTRY[4]);
+  const basePos = getLandmarkWorldPosition(LANDMARK_REGISTRY.find((l) => l.id === 'basalt_arch'));
   group.position.set(basePos.x, basePos.y, basePos.z);
 
   const basaltMat = new THREE.MeshStandardMaterial({ color: 0x3b4452, roughness: 0.85 });
@@ -343,76 +424,219 @@ function buildTrailheadAndOverlookProps(animHandles) {
   const slateMat = new THREE.MeshStandardMaterial({ color: 0x3b4859, roughness: 0.72 });
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xe6ac3c, roughness: 0.35, metalness: 0.62 });
   const hullMat = new THREE.MeshStandardMaterial({ color: 0xc94a32, roughness: 0.55 });
-  const sailIvoryMat = new THREE.MeshStandardMaterial({
-    color: 0xfffaf0,
-    roughness: 0.5,
-    side: THREE.DoubleSide,
-  });
+  const wallIvoryMat = new THREE.MeshStandardMaterial({ color: 0xf9f3e6, roughness: 0.6 });
+  const roofTerraMat = new THREE.MeshStandardMaterial({ color: 0xcf5432, roughness: 0.58 });
+  const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x389c44, roughness: 0.72 });
 
-  // 1. Crescent Bay Timber Harbor Pier & Mooring Lanterns (adds coastal life & scale in Shot 1 & Shot 4!)
+  // 1. Crescent Harbour Pier & Coastal Village Cottages
   const pierGroup = new THREE.Group();
   pierGroup.position.set(-46, 0, 88);
   pierGroup.rotation.y = -0.38;
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.38, 22), woodMat);
-  deck.position.set(0, 1.35, -8);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.38, 24), woodMat);
+  deck.position.set(0, 1.35, -9);
   deck.castShadow = true;
   deck.receiveShadow = true;
   pierGroup.add(deck);
-  for (let z = 2; z >= -18; z -= 4) {
-    for (const sx of [-1.85, 1.85]) {
+  for (let z = 2; z >= -20; z -= 4.4) {
+    for (const sx of [-1.9, 1.9]) {
       const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 4.6, 7), woodMat);
       piling.position.set(sx, 0.1, z);
       piling.castShadow = true;
       pierGroup.add(piling);
     }
   }
+  const pierLamp = new THREE.Mesh(
+    new THREE.SphereGeometry(0.32, 8, 8),
+    new THREE.MeshStandardMaterial({ color: 0xfff0b2, emissive: 0xffb338, emissiveIntensity: 1.2 })
+  );
+  pierLamp.position.set(-1.7, 3.1, -19.5);
+  const lampPost = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 1.8, 6), woodMat);
+  lampPost.position.set(-1.7, 2.2, -19.5);
   const crate = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 1.4), signMat);
-  crate.position.set(1.1, 2.05, -16);
+  crate.position.set(1.2, 2.05, -16);
   crate.castShadow = true;
-  pierGroup.add(crate);
+  pierGroup.add(lampPost, pierLamp, crate);
   group.add(pierGroup);
 
-  // 2. Two Stylized Lateen Sailboats gliding across Crescent Turquoise Bay!
-  animHandles.sailboats = [];
-  const boatSpecs = [
-    { x: -64, z: 62, yaw: 0.65, scale: 1.15 },
-    { x: -118, z: 24, yaw: -0.45, scale: 1.3 },
+  // Harbour Village whitewashed cottages overlooking the pier
+  const cottages = [
+    { x: -33, z: 98, yaw: 0.35, w: 6.2, d: 4.8, h: 3.8 },
+    { x: -25, z: 109, yaw: -0.22, w: 5.4, d: 4.4, h: 3.5 },
+    { x: -41, z: 107, yaw: 0.72, w: 5.2, d: 4.2, h: 3.4 },
   ];
-  for (const bs of boatSpecs) {
-    const boat = new THREE.Group();
-    boat.position.set(bs.x, 0.15, bs.z);
-    boat.rotation.y = bs.yaw;
-    boat.scale.setScalar(bs.scale);
-
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.9, 6.4), hullMat);
-    hull.position.y = 0.35;
-    hull.castShadow = true;
-    const bow = new THREE.Mesh(new THREE.ConeGeometry(1.25, 2.4, 4), hullMat);
-    bow.rotation.x = Math.PI / 2;
-    bow.rotation.z = Math.PI / 4;
-    bow.position.set(0, 0.42, 4.1);
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.65, 2.1), sailIvoryMat);
-    cabin.position.set(0, 1.0, -0.4);
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 8.2, 6), woodMat);
-    mast.position.set(0, 4.4, 0.4);
-    mast.castShadow = true;
-
-    const sailShape = new THREE.Shape();
-    sailShape.moveTo(0, 0);
-    sailShape.lineTo(0, 6.6);
-    sailShape.lineTo(-3.6, 1.1);
-    sailShape.closePath();
-    const mainSail = new THREE.Mesh(new THREE.ShapeGeometry(sailShape), sailIvoryMat);
-    mainSail.rotation.y = Math.PI / 2 + 0.18;
-    mainSail.position.set(0, 1.4, 0.45);
-    mainSail.castShadow = true;
-
-    boat.add(hull, bow, cabin, mast, mainSail);
-    group.add(boat);
-    animHandles.sailboats.push({ mesh: boat, baseY: 0.14, phase: bs.x * 0.1 });
+  for (const c of cottages) {
+    const cy = sampleTerrainHeight(c.x, c.z);
+    const cg = new THREE.Group();
+    cg.position.set(c.x, cy, c.z);
+    cg.rotation.y = c.yaw;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(c.w, c.h, c.d), wallIvoryMat);
+    body.position.y = c.h * 0.45;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(c.w * 0.74, 2.3, 4), roofTerraMat);
+    roof.position.y = c.h * 0.9 + 1.05;
+    roof.rotation.y = Math.PI * 0.25;
+    roof.castShadow = true;
+    cg.add(body, roof);
+    group.add(cg);
   }
 
-  // 3. Solis Upper Trailhead stone bollards marking 4x4-to-foot transition
+  // Distant ambient horizon sloop in outer northern sound (playable Sail-Skiff sits right at Crescent Pier!)
+  animHandles.sailboats = [];
+  const distantBoat = new THREE.Group();
+  distantBoat.position.set(-146, 0.14, -44);
+  distantBoat.rotation.y = 0.52;
+  const dHull = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.9, 6.2), hullMat);
+  dHull.position.y = 0.35;
+  const dSail = new THREE.Mesh(new THREE.ConeGeometry(2.4, 6.8, 3), wallIvoryMat);
+  dSail.position.set(0, 4.1, 0.2);
+  distantBoat.add(dHull, dSail);
+  group.add(distantBoat);
+  animHandles.sailboats.push({ mesh: distantBoat, baseY: 0.14, phase: 1.2 });
+
+  // 2. Outer Solis Coral Atoll Sanctuary & Tropical Palms (-212, 18)
+  const atollPos = { x: -212, z: 18 };
+  const atollY = sampleTerrainHeight(atollPos.x, atollPos.z);
+  const atollGroup = new THREE.Group();
+  atollGroup.position.set(atollPos.x, atollY, atollPos.z);
+
+  const rotundaBase = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 6.6, 1.5, 12), signMat);
+  rotundaBase.position.y = 0.65;
+  rotundaBase.receiveShadow = true;
+  atollGroup.add(rotundaBase);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.44, 6.2, 8), wallIvoryMat);
+    col.position.set(Math.cos(a) * 4.2, 4.4, Math.sin(a) * 4.2);
+    col.castShadow = true;
+    atollGroup.add(col);
+  }
+  const atollDome = new THREE.Mesh(new THREE.SphereGeometry(4.6, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), brassMat);
+  atollDome.position.y = 7.4;
+  atollDome.castShadow = true;
+  const spireFinial = new THREE.Mesh(new THREE.ConeGeometry(0.7, 3.6, 8), brassMat);
+  spireFinial.position.y = 13.2;
+  atollGroup.add(atollDome, spireFinial);
+  group.add(atollGroup);
+
+  // Tropical Palms along the outer coral ring
+  for (let p = 0; p < 7; p++) {
+    const ang = (p / 7) * Math.PI * 2 + 0.3;
+    const px = -212 + Math.cos(ang) * 29;
+    const pz = 18 + Math.sin(ang) * 29;
+    const py = sampleTerrainHeight(px, pz);
+    if (py < 0.6) continue;
+    const palm = new THREE.Group();
+    palm.position.set(px, py, pz);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.36, 6.2, 6), woodMat);
+    trunk.position.y = 3.0;
+    trunk.rotation.z = 0.14;
+    trunk.castShadow = true;
+    palm.add(trunk);
+    for (let f = 0; f < 5; f++) {
+      const frond = new THREE.Mesh(new THREE.ConeGeometry(0.85, 3.4, 4), palmLeafMat);
+      frond.position.set(-0.4 + Math.cos((f * 6.28) / 5) * 1.3, 6.0, Math.sin((f * 6.28) / 5) * 1.3);
+      frond.rotation.z = Math.PI * 0.42;
+      frond.rotation.y = (f * 6.28) / 5;
+      frond.castShadow = true;
+      palm.add(frond);
+    }
+    group.add(palm);
+  }
+
+  // 3. World-Shaping Ancient Sea-Gate Flame Pillars across the Turquoise Strait!
+  animHandles.seaGateFlames = [];
+  const seaGateCoords = [
+    [-82, 60],
+    [-118, 46],
+    [-154, 33],
+    [-179, 23],
+  ];
+  for (const [gx, gz] of seaGateCoords) {
+    const sg = new THREE.Group();
+    sg.position.set(gx, 0, gz);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.55, 8.8, 8), stoneMat);
+    col.position.y = 3.8;
+    col.castShadow = true;
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 0.95, 1.1, 8), brassMat);
+    bowl.position.y = 8.5;
+    const flameMat = new THREE.MeshStandardMaterial({
+      color: 0x64fff0,
+      emissive: 0x2be0cf,
+      emissiveIntensity: 0.25,
+      transparent: true,
+      opacity: 0.35,
+    });
+    const flame = new THREE.Mesh(new THREE.OctahedronGeometry(1.25, 0), flameMat);
+    flame.scale.set(0.85, 1.55, 0.85);
+    flame.position.y = 10.1;
+    sg.add(col, bowl, flame);
+    group.add(sg);
+    animHandles.seaGateFlames.push({ flame, flameMat, lit: false, baseX: gx });
+  }
+
+  // 4. Two Wingsail Glider Timber Sky-Ramps (Mount Solis 112m Summit & Cinnabar Gorge Rim!)
+  const buildGliderRamp = (rx, ry, rz, yaw) => {
+    const rg = new THREE.Group();
+    rg.position.set(rx, ry, rz);
+    rg.rotation.y = yaw;
+    const rampDeck = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.28, 7.6), woodMat);
+    rampDeck.rotation.x = 0.14;
+    rampDeck.position.set(0, 0.95, 2.2);
+    rampDeck.castShadow = true;
+    rampDeck.receiveShadow = true;
+    const chevronMat = new THREE.MeshBasicMaterial({ color: 0x52fff0 });
+    for (const cz of [0.6, 2.4, 4.2]) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.06, 0.36), chevronMat);
+      strip.position.set(0, 1.14 + (cz - 2.2) * -0.14, cz);
+      rg.add(strip);
+    }
+    for (const sx of [-1.45, 1.45]) {
+      const strut = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.2, 0.24), woodMat);
+      strut.position.set(sx, 0.2, 4.4);
+      const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 2.8, 6), brassMat);
+      flagPole.position.set(sx, 2.1, 5.4);
+      rg.add(strut, flagPole);
+    }
+    const windsock = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.45, 8), roofTerraMat);
+    windsock.rotation.z = -Math.PI * 0.45;
+    windsock.position.set(1.45, 3.35, 5.4);
+    rg.add(rampDeck, windsock);
+    return rg;
+  };
+  group.add(
+    buildGliderRamp(188.5, sampleTerrainHeight(188.5, -266.0), -266.0, -2.42),
+    buildGliderRamp(48.0, sampleTerrainHeight(48.0, 58.0), 58.0, -2.72)
+  );
+
+  // 5. World-Shaping Golden Canyon & Strait Thermal Updraft Rings!
+  animHandles.thermalColumns = [];
+  for (const site of THERMAL_UPDRAFT_SITES) {
+    const colGroup = new THREE.Group();
+    colGroup.position.set(site.x, site.baseY, site.z);
+    const rings = [];
+    for (let r = 0; r < 3; r++) {
+      const rMat = new THREE.MeshBasicMaterial({
+        color: 0xffd66b,
+        transparent: true,
+        opacity: 0.42,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const torus = new THREE.Mesh(new THREE.TorusGeometry(9.5 - r * 1.1, 0.28, 8, 32), rMat);
+      torus.rotation.x = Math.PI / 2;
+      colGroup.add(torus);
+      rings.push({ mesh: torus, mat: rMat, phase: r / 3 });
+    }
+    group.add(colGroup);
+    animHandles.thermalColumns.push({
+      rings,
+      spanY: Math.min(54, site.topY - site.baseY),
+      ignited: false,
+    });
+  }
+
+  // 6. Solis Upper Trailhead stone bollards & Summit Stone-and-Brass Astrolabe Overlook Terrace
   for (let i = 0; i < 4; i++) {
     const bx = 130 + i * 1.9;
     const bz = -249 - i * 1.4;
@@ -423,7 +647,6 @@ function buildTrailheadAndOverlookProps(animHandles) {
     group.add(bollard);
   }
 
-  // 4. Mount Solis Summit Stone-and-Brass Astrolabe Overlook Terrace & Parapet (eliminates blank white snow floor!)
   const terraceCenter = { x: 196.5, z: -272.5 };
   const ty = sampleTerrainHeight(terraceCenter.x, terraceCenter.z);
   const terrace = new THREE.Group();
@@ -441,7 +664,6 @@ function buildTrailheadAndOverlookProps(animHandles) {
   compassRing.position.y = 0.81;
   terrace.add(lowerSlab, upperSlab, compassRing);
 
-  // Low scenic stone parapet pillars along the Southwest cliff rim so the valley panorama stays 100% open!
   for (let i = 0; i < 7; i++) {
     const ang = Math.PI * 0.12 + (i / 6) * Math.PI * 0.82;
     const px = Math.cos(ang) * 9.6;
@@ -575,15 +797,17 @@ export function buildHorizonLandmarksAndCaches() {
   root.add(buildInstancedPineForestAndRocks());
 
   // Interactive Relay Calibration Terminals & Sleek Focused Horizon Triangulation Beams
-  const heliosTarget = getLandmarkWorldPosition(LANDMARK_REGISTRY[0]);
-  const pharosTarget = getLandmarkWorldPosition(LANDMARK_REGISTRY[1]);
+  const heliosTarget = getLandmarkWorldPosition(LANDMARK_REGISTRY.find((l) => l.id === 'helios_viaduct'));
+  const pharosTarget = getLandmarkWorldPosition(LANDMARK_REGISTRY.find((l) => l.id === 'pharos_lighthouse'));
+  const atollTarget = getLandmarkWorldPosition(LANDMARK_REGISTRY.find((l) => l.id === 'coral_atoll'));
 
   for (const lm of LANDMARK_REGISTRY) {
     if (!lm.isPrimaryRelay) continue;
     const pos = getLandmarkWorldPosition(lm);
     const relayGroup = new THREE.Group();
-    const offsetX = lm.id === 'helios_viaduct' ? 4.4 : lm.id === 'zenith_spire' ? 1.5 : 6.8;
-    const offsetZ = lm.id === 'zenith_spire' ? 13.5 : -4.2;
+    const offsetX =
+      lm.id === 'helios_viaduct' ? 4.4 : lm.id === 'zenith_spire' ? 1.5 : lm.id === 'coral_atoll' ? 6.8 : 6.8;
+    const offsetZ = lm.id === 'zenith_spire' ? 13.5 : lm.id === 'coral_atoll' ? 3.2 : -4.2;
     const px = pos.x + offsetX;
     const pz = pos.z + offsetZ;
     const py =
@@ -660,7 +884,8 @@ export function buildHorizonLandmarksAndCaches() {
       };
       beamHolder.add(
         makeLinkRay(heliosTarget.x + 4.4, heliosTarget.y + 4.5, heliosTarget.z - 4.2, 0xffd666),
-        makeLinkRay(pharosTarget.x, pharosTarget.y + 39.0, pharosTarget.z, 0x58fff0)
+        makeLinkRay(pharosTarget.x, pharosTarget.y + 39.0, pharosTarget.z, 0x58fff0),
+        makeLinkRay(atollTarget.x, atollTarget.y + 13.2, atollTarget.z, 0xffa84c)
       );
     }
     beamHolder.visible = false;
@@ -743,6 +968,42 @@ export function setRelayVisualCalibrated(animHandles, landmarkId, isCalibrated) 
     entry.haloRingMat.color.setHex(0x58fff0);
     entry.haloRingMat.opacity = 0.72;
   }
+
+  // Tangible World-Shaping Landmark Effects!
+  if (landmarkId === 'helios_viaduct' && isCalibrated && animHandles.thermalColumns) {
+    for (const tc of animHandles.thermalColumns) {
+      tc.ignited = true;
+      for (const r of tc.rings) {
+        r.mat.color.setHex(0xffe169);
+        r.mat.opacity = 0.78;
+      }
+    }
+  }
+  if (landmarkId === 'coral_atoll' && isCalibrated && animHandles.seaGateFlames) {
+    for (const sg of animHandles.seaGateFlames) {
+      sg.lit = true;
+      sg.flameMat.color.setHex(0xffcf54);
+      sg.flameMat.emissive.setHex(0xff8c1a);
+      sg.flameMat.emissiveIntensity = 1.65;
+      sg.flameMat.opacity = 0.96;
+    }
+  }
+  if (landmarkId === 'pharos_lighthouse' && isCalibrated && animHandles.lighthouseBeam) {
+    animHandles.lighthouseBeam.traverse((child) => {
+      if (child.isMesh && child.material) child.material.opacity = 0.34;
+    });
+  }
+}
+
+export function setWorldShapingSeaGatesLit(animHandles, isLit = true) {
+  if (!animHandles.seaGateFlames) return;
+  for (const sg of animHandles.seaGateFlames) {
+    sg.lit = isLit;
+    sg.flameMat.color.setHex(isLit ? 0xffcf54 : 0x64fff0);
+    sg.flameMat.emissive.setHex(isLit ? 0xff8c1a : 0x2be0cf);
+    sg.flameMat.emissiveIntensity = isLit ? 1.65 : 0.25;
+    sg.flameMat.opacity = isLit ? 0.96 : 0.35;
+  }
 }
 
 export function animateLandmarkBeaconsAndSails(animHandles, elapsedSec) {
@@ -771,6 +1032,25 @@ export function animateLandmarkBeaconsAndSails(animHandles, elapsedSec) {
     for (const b of animHandles.sailboats) {
       b.mesh.position.y = b.baseY + Math.sin(elapsedSec * 1.8 + b.phase) * 0.1;
       b.mesh.rotation.z = Math.sin(elapsedSec * 1.4 + b.phase) * 0.05;
+    }
+  }
+  if (animHandles.seaGateFlames) {
+    for (const sg of animHandles.seaGateFlames) {
+      sg.flame.rotation.y = elapsedSec * 2.4;
+      const flicker = sg.lit ? 1.15 + Math.sin(elapsedSec * 7.5 + sg.baseX) * 0.18 : 0.75;
+      sg.flame.scale.set(0.85 * flicker, 1.55 * flicker, 0.85 * flicker);
+    }
+  }
+  if (animHandles.thermalColumns) {
+    for (const tc of animHandles.thermalColumns) {
+      const speed = tc.ignited ? 0.28 : 0.14;
+      for (const r of tc.rings) {
+        const u = (r.phase + elapsedSec * speed) % 1;
+        r.mesh.position.y = u * tc.spanY;
+        const fade = Math.sin(u * Math.PI);
+        r.mesh.scale.setScalar(0.82 + u * 0.42);
+        r.mat.opacity = (tc.ignited ? 0.75 : 0.36) * fade;
+      }
     }
   }
 

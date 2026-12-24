@@ -1,10 +1,9 @@
-// Keyboard & mouse input manager, interactive cartographic map bindings,
-// compass bearing ribbon renderer, and 3D world-to-screen landmark callout synchronizer.
+// Keyboard & mouse controller for 4 traversal modes (Foot, 4x4 Rover, Sail-Skiff, Wingsail Glider),
+// 5-Biome Cartographic Atlas [M], 8-Contract Gold Wax Stamp Ledger, and 3D horizon callouts.
 
 import * as THREE from 'three';
 import {
   LANDMARK_REGISTRY,
-  SURVEY_CACHE_SITES,
   getLandmarkWorldPosition,
 } from '../world/horizon-landmarks.js';
 import { classifySurfaceBiome } from '../world/terrain-and-biomes.js';
@@ -14,6 +13,7 @@ import {
   plotRouteWaypoint,
   screenClickToMapWorld,
 } from '../navigation/world-map-and-route-planner.js';
+import { EXPEDITION_CONTRACTS } from '../quests/expedition-tasks-and-discovery.js';
 import { startAmbientSoundscapeOnGesture } from '../audio/procedural-webaudio-soundscape.js';
 
 export class InputAndHudController {
@@ -52,6 +52,7 @@ export class InputAndHudController {
       toastKicker: document.getElementById('toast-kicker'),
       toastHeadline: document.getElementById('toast-headline'),
       toastSubline: document.getElementById('toast-subline'),
+      modeSwitcher: document.getElementById('traversal-mode-switcher'),
       modeBadge: document.getElementById('traversal-mode-badge'),
       surfaceLabel: document.getElementById('surface-traction-label'),
       speedValue: document.getElementById('telemetry-speed-value'),
@@ -61,14 +62,17 @@ export class InputAndHudController {
       energyFill: document.getElementById('primary-energy-fill'),
       fuelPct: document.getElementById('rover-fuel-pct'),
       fuelFill: document.getElementById('rover-fuel-fill'),
+      secondaryMetricLabel: document.getElementById('secondary-metric-label'),
       slopeDeg: document.getElementById('telemetry-slope-deg'),
       promptBox: document.getElementById('world-interaction-prompt'),
+      promptKeycap: document.getElementById('interaction-keycap'),
       promptText: document.getElementById('interaction-prompt-text'),
       audioBtn: document.getElementById('audio-toggle-btn'),
       mapModal: document.getElementById('cartographic-map-modal'),
       worldMapCanvas: document.getElementById('world-map-canvas'),
       elevCanvas: document.getElementById('route-elevation-canvas'),
       routeSummary: document.getElementById('route-comparison-summary'),
+      stampsGrid: document.getElementById('contract-stamps-grid'),
       landmarkButtons: document.getElementById('map-landmark-buttons'),
       closeMapBtn: document.getElementById('close-map-btn'),
       clearRouteBtn: document.getElementById('clear-route-btn'),
@@ -81,15 +85,15 @@ export class InputAndHudController {
 
   buildLandmarkQuickButtons() {
     this.dom.landmarkButtons.innerHTML = '';
-    for (const lm of LANDMARK_REGISTRY) {
+    // Show top 6 iconic destinations across all 5 biomes neatly in 2x3 grid
+    const featured = LANDMARK_REGISTRY.slice(0, 6);
+    for (const lm of featured) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'landmark-route-btn';
       btn.dataset.landmarkId = lm.id;
-      btn.innerHTML = `<span>[${lm.keyNumber}] ${lm.name}</span><small>${lm.region}</small>`;
-      btn.addEventListener('click', () => {
-        this.callbacks.onSelectLandmarkRoute(lm.id);
-      });
+      btn.innerHTML = `<span>[${lm.keyNumber}] ${lm.shortName}</span><small>${lm.region}</small>`;
+      btn.addEventListener('click', () => this.callbacks.onSelectLandmarkRoute(lm.id));
       this.dom.landmarkButtons.appendChild(btn);
     }
   }
@@ -117,11 +121,12 @@ export class InputAndHudController {
 
       if (!e.repeat) {
         if (code === 'KeyE') this.callbacks.onInteractPressed();
+        if (code === 'KeyG') this.callbacks.onGliderTogglePressed();
         if (code === 'KeyM' || (code === 'Escape' && this.callbacks.isMapOpen())) {
           this.callbacks.onToggleMap();
         }
         if (code === 'KeyR') this.callbacks.onRecoverPressed();
-        if (code >= 'Digit1' && code <= 'Digit5') {
+        if (code >= 'Digit1' && code <= 'Digit7') {
           const idx = Number(code.slice(-1)) - 1;
           if (LANDMARK_REGISTRY[idx]) {
             this.callbacks.onSelectLandmarkRoute(LANDMARK_REGISTRY[idx].id);
@@ -140,18 +145,15 @@ export class InputAndHudController {
       if (code === 'Space') this.input.jumpHeld = false;
     });
 
-    // Mouse drag or pointer-lock camera orbit on the 3D world canvas
     this.dom.canvas.addEventListener('mousedown', (e) => {
       unlockAudio();
       this.isDraggingOrbit = true;
       this.lastMouseX = e.clientX;
       this.lastMouseY = e.clientY;
     });
-
     window.addEventListener('mouseup', () => {
       this.isDraggingOrbit = false;
     });
-
     window.addEventListener('mousemove', (e) => {
       if (document.pointerLockElement === this.dom.canvas) {
         this.callbacks.onCameraOrbit(-e.movementX * 0.0032, e.movementY * 0.0024);
@@ -171,14 +173,12 @@ export class InputAndHudController {
     });
     this.dom.closeMapBtn.addEventListener('click', () => this.callbacks.onToggleMap());
     this.dom.clearRouteBtn.addEventListener('click', () => this.callbacks.onClearCustomRoute());
-
     this.dom.audioBtn.addEventListener('click', () => {
       unlockAudio();
       const active = this.callbacks.audio.toggleMute();
       this.dom.audioBtn.textContent = active ? 'AUDIO ON' : 'AUDIO MUTED';
     });
 
-    // Click anywhere on the interactive Cartographic World Map to plot single or multi-stop routes!
     this.dom.worldMapCanvas.addEventListener('click', (e) => {
       unlockAudio();
       const worldPt = screenClickToMapWorld(this.dom.worldMapCanvas, e.clientX, e.clientY);
@@ -203,10 +203,8 @@ function drawCompassRibbon(canvas, cameraYaw, activePos) {
   const h = canvas.height;
   ctx.clearRect(0, 0, w, h);
 
-  // Camera forward heading azimuth: 0 = North (-Z), +PI/2 = East (+X)
   const heading = -cameraYaw;
   const fovSpan = 1.65;
-
   const angleDiff = (a, b) => {
     let d = a - b;
     while (d > Math.PI) d -= Math.PI * 2;
@@ -239,7 +237,6 @@ function drawCompassRibbon(canvas, cameraYaw, activePos) {
     ctx.fillRect(x - 1, 21, 2, 6);
   }
 
-  // Landmark bearing pips along compass bottom rail with safe 20px horizontal margin
   for (const lm of LANDMARK_REGISTRY) {
     if (!lm.isPrimaryRelay) continue;
     const brg = Math.atan2(lm.x - activePos.x, -(lm.z - activePos.z));
@@ -251,7 +248,6 @@ function drawCompassRibbon(canvas, cameraYaw, activePos) {
     ctx.fill();
   }
 
-  // Center heading tick
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(w * 0.5 - 1, 0, 2, 7);
 }
@@ -268,7 +264,7 @@ function updateScreenSpaceWorldMarkers(hud, camera, activePos, planner, taskMana
   const items = [];
 
   for (const lm of LANDMARK_REGISTRY) {
-    if (!lm.isPrimaryRelay) continue;
+    if (!lm.showHorizonTag) continue;
     const wp = getLandmarkWorldPosition(lm);
     items.push({
       key: lm.id,
@@ -317,14 +313,18 @@ function updateScreenSpaceWorldMarkers(hud, camera, activePos, planner, taskMana
     const sx = (proj.x * 0.5 + 0.5) * vw;
     const sy = (-proj.y * 0.5 + 0.5) * vh;
 
-    // Avoid overlapping top-left task card, top-right minimap, or bottom telemetry panels!
-    const inTopLeftHud = sx < 365 && sy < 292;
-    const inTopRightHud = sx > vw - 275 && sy < 304;
-    const inBottomHud = sy > vh - 128;
-    if (sx < 40 || sx > vw - 40 || sy < 48 || inTopLeftHud || inTopRightHud || inBottomHud) {
+    const inTopLeftHud = sx < 358 && sy < 302;
+    const inTopRightHud = sx > vw - 248 && sy < 312;
+    const inBottomHud = sy > vh - 146;
+    if (sx < 44 || sx > vw - 44 || sy < 54 || inTopLeftHud || inTopRightHud || inBottomHud) {
       el.style.display = 'none';
       continue;
     }
+
+    // Clamp pill center X so wide callout badges never clip under top-left Contract card or top-right Minimap!
+    const minSafeX = sy < 316 ? 446 : 92;
+    const maxSafeX = sy < 324 ? vw - 338 : vw - 92;
+    const clampedSx = Math.max(minSafeX, Math.min(maxSafeX, sx));
 
     const dist = Math.round(Math.hypot(item.x - activePos.x, item.z - activePos.z));
     const cls = item.isCompleted
@@ -334,7 +334,7 @@ function updateScreenSpaceWorldMarkers(hud, camera, activePos, planner, taskMana
         : 'marker-badge';
     const prefix = item.isCompleted ? '✓ ' : item.isWaypoint ? '◆ ' : '▲ ';
     el.style.display = 'flex';
-    el.style.left = `${sx.toFixed(1)}px`;
+    el.style.left = `${clampedSx.toFixed(1)}px`;
     el.style.top = `${sy.toFixed(1)}px`;
     el.innerHTML = `<div class="${cls}"><span>${prefix}${item.label}</span><span class="marker-dist">${dist}m</span></div><div class="marker-stem"></div>`;
   }
@@ -344,14 +344,13 @@ function updateScreenSpaceWorldMarkers(hud, camera, activePos, planner, taskMana
   }
 }
 
-/**
- * Synchronizes all expedition HUD cards, minimap, world map folio, interaction prompts, and discovery toasts.
- */
 export function syncHudPanelsAndWorldLabels(hud, sim) {
   const {
-    isDriving,
+    traversalMode,
     explorer,
     rover,
+    skiff,
+    glider,
     planner,
     taskManager,
     cameraCtrl,
@@ -359,21 +358,33 @@ export function syncHudPanelsAndWorldLabels(hud, sim) {
     elapsedSec,
   } = sim;
 
-  const activePos = isDriving ? rover.position : explorer.position;
-  const activeYaw = isDriving ? rover.yaw + Math.PI : explorer.yaw + Math.PI;
-  const activeSurf = isDriving ? rover.currentSurface : explorer.currentSurface;
-  const activeSlope = isDriving ? rover.currentSlopeDeg : explorer.currentSlopeDeg;
+  const activePos =
+    traversalMode === 'rover'
+      ? rover.position
+      : traversalMode === 'skiff'
+        ? skiff.position
+        : traversalMode === 'glider'
+          ? glider.position
+          : explorer.position;
+  const activeYaw =
+    (traversalMode === 'rover'
+      ? rover.yaw
+      : traversalMode === 'skiff'
+        ? skiff.yaw
+        : traversalMode === 'glider'
+          ? glider.yaw
+          : explorer.yaw) + Math.PI;
 
-  // 1. Expedition Task Panel
+  // 1. Contract & Gold Wax Stamp Panel
   const stage = taskManager.getCurrentStage();
+  const roman = ['I', 'II', 'III', 'IV'];
   hud.dom.taskStagePill.textContent =
-    taskManager.calibratedRelays.size >= 3
-      ? 'EXPEDITION COMPLETE · 3 / 3'
-      : `EXPEDITION TASK ${stage.stageIndex} / 3`;
-  hud.dom.discoveryCounter.textContent = `RELAYS ${taskManager.calibratedRelays.size}/3 · CACHES ${taskManager.collectedCaches.size}/${SURVEY_CACHE_SITES.length}`;
+    taskManager.calibratedRelays.size >= 4
+      ? 'ALL 4 RELAYS ONLINE'
+      : `CONTRACT ${roman[stage.stageIndex - 1] || 'I'} / IV`;
+  hud.dom.discoveryCounter.textContent = `RELAYS ${taskManager.calibratedRelays.size}/4 · STAMPS ${taskManager.earnedStamps.size}/8`;
   hud.dom.taskTitle.textContent = stage.title;
   hud.dom.taskDetail.textContent = stage.detail;
-
   hud.dom.taskChecklist.innerHTML = stage.steps
     .map((s) => {
       const done = taskManager.completedSubsteps.has(s.id);
@@ -387,61 +398,109 @@ export function syncHudPanelsAndWorldLabels(hud, sim) {
   hud.dom.routeElevation.textContent = `${sign}${metrics.elevationDelta} m`;
   hud.dom.recommendedMode.textContent = metrics.recommendedMode;
 
-  // 2. Compass & Current Region / Altitude
+  // 2. Compass & 5-Biome Region Badge
   drawCompassRibbon(hud.dom.compassCanvas, cameraCtrl.yaw, activePos);
   hud.dom.regionName.textContent = currentRegion;
+  const activeSlope = traversalMode === 'rover' ? rover.currentSlopeDeg : explorer.currentSlopeDeg;
   const biome = classifySurfaceBiome(activePos.x, activePos.z, activePos.y, activeSlope);
   hud.dom.biomeBadge.textContent = `${biome.label} · ${Math.max(0, Math.round(activePos.y))}m ASL`;
 
-  // 3. Traversal Telemetry Panel
-  if (isDriving) {
-    hud.dom.modeBadge.textContent = rover.isBoosting ? 'NOMAD 4X4 · TURBO BOOST' : 'NOMAD 4X4 ROVER';
+  // 3. 4-Mode Switcher Pills & Mode-Specific Telemetry
+  for (const chip of hud.dom.modeSwitcher.children) {
+    chip.classList.toggle('active', chip.dataset.mode === traversalMode);
+  }
+
+  if (traversalMode === 'rover') {
+    hud.dom.modeBadge.textContent = rover.isBoosting ? 'NOMAD 4X4 · TURBO' : 'NOMAD 4X4 ROVER';
     hud.dom.modeBadge.className = 'mode-badge mode-rover';
-    const kmh = Math.round(Math.abs(rover.speed) * 3.6);
-    hud.dom.speedValue.textContent = String(kmh);
+    hud.dom.speedValue.textContent = String(Math.round(Math.abs(rover.speed) * 3.6));
     hud.dom.speedUnit.textContent = 'KM/H';
-    hud.dom.energyLabel.textContent = 'SUSPENSION GRIP';
-    const gripPct = Math.round(activeSurf.traction * 100);
+    hud.dom.surfaceLabel.textContent = rover.currentSurface.surfaceLabel;
+    hud.dom.energyLabel.textContent = 'TIRE TRACTION';
+    const gripPct = Math.round(rover.currentSurface.traction * 100);
     hud.dom.energyPct.textContent = `${gripPct}%`;
     hud.dom.energyFill.style.width = `${gripPct}%`;
+    hud.dom.secondaryMetricLabel.textContent = 'SLOPE';
+    hud.dom.slopeDeg.textContent = `${rover.currentSlopeDeg}°`;
+  } else if (traversalMode === 'skiff') {
+    hud.dom.modeBadge.textContent = skiff.isBoosting ? 'SAIL-SKIFF · GUST BOOST' : 'CRESCENT SAIL-SKIFF';
+    hud.dom.modeBadge.className = 'mode-badge mode-skiff';
+    hud.dom.speedValue.textContent = String(skiff.getKnots());
+    hud.dom.speedUnit.textContent = 'KTS';
+    hud.dom.surfaceLabel.textContent = 'TURQUOISE STRAIT · LATEEN REACH';
+    hud.dom.energyLabel.textContent = 'WIND FILL';
+    const windPct = Math.min(100, Math.round(skiff.windEfficiency * 86));
+    hud.dom.energyPct.textContent = `${windPct}%`;
+    hud.dom.energyFill.style.width = `${windPct}%`;
+    hud.dom.secondaryMetricLabel.textContent = 'HEEL';
+    hud.dom.slopeDeg.textContent = `${Math.round(Math.abs((skiff.heelAngle * 180) / Math.PI))}°`;
+  } else if (traversalMode === 'glider') {
+    hud.dom.modeBadge.textContent = glider.inThermal ? 'WINGSAIL · THERMAL LIFT' : 'SOLIS WINGSAIL GLIDER';
+    hud.dom.modeBadge.className = 'mode-badge mode-glider';
+    hud.dom.speedValue.textContent = String(Math.round(glider.airspeed * 3.6));
+    hud.dom.speedUnit.textContent = 'KM/H';
+    hud.dom.surfaceLabel.textContent = glider.inThermal
+      ? 'GOLDEN UPDRAFT · CLIMBING'
+      : 'AERIAL GLIDE · BANK A/D';
+    hud.dom.energyLabel.textContent = 'GLIDE LIFT';
+    const liftPct = glider.inThermal ? 100 : 76;
+    hud.dom.energyPct.textContent = glider.verticalSpeed >= 0
+      ? `+${glider.verticalSpeed.toFixed(1)} m/s`
+      : `${glider.verticalSpeed.toFixed(1)} m/s`;
+    hud.dom.energyFill.style.width = `${liftPct}%`;
+    hud.dom.secondaryMetricLabel.textContent = 'ALT';
+    hud.dom.slopeDeg.textContent = `${Math.round(glider.position.y)}m`;
   } else {
     hud.dom.modeBadge.textContent = 'ON FOOT · EXPLORER';
     hud.dom.modeBadge.className = 'mode-badge mode-foot';
-    const kmh = Math.round(Math.hypot(explorer.velocity.x, explorer.velocity.z) * 3.6);
-    hud.dom.speedValue.textContent = String(kmh);
+    hud.dom.speedValue.textContent = String(
+      Math.round(Math.hypot(explorer.velocity.x, explorer.velocity.z) * 3.6)
+    );
     hud.dom.speedUnit.textContent = 'KM/H';
+    hud.dom.surfaceLabel.textContent = explorer.currentSurface.surfaceLabel;
     hud.dom.energyLabel.textContent = 'STAMINA & CLIMB';
     const stam = Math.round(explorer.stamina);
     hud.dom.energyPct.textContent = `${stam}%`;
     hud.dom.energyFill.style.width = `${stam}%`;
+    hud.dom.secondaryMetricLabel.textContent = 'SLOPE';
+    hud.dom.slopeDeg.textContent = `${explorer.currentSlopeDeg}°`;
   }
 
-  hud.dom.surfaceLabel.textContent = activeSurf.surfaceLabel;
   const fuelPct = Math.round(rover.fuel);
   hud.dom.fuelPct.textContent = `${fuelPct}%`;
   hud.dom.fuelFill.style.width = `${fuelPct}%`;
-  hud.dom.slopeDeg.textContent = `${activeSlope}°`;
 
-  // 4. Contextual [E] Interaction Prompt (Relay Calibration vs Seamless Enter/Exit Rover)
+  // 4. Contextual Prompt ([E] Relay / Rover / Skiff or [G] Wingsail Glider off cliff ramps!)
   const nearRelay = taskManager.findNearbyRelay(activePos);
   const roverDist = explorer.position.distanceTo(rover.position);
+  const skiffDist = explorer.position.distanceTo(skiff.position);
+  const nearSkyRamp =
+    Math.hypot(activePos.x - 189, activePos.z + 266) < 16 ||
+    Math.hypot(activePos.x - 48, activePos.z - 58) < 14;
 
   if (planner.isMapOpen) {
     hud.dom.promptBox.classList.add('hidden');
   } else if (nearRelay) {
     hud.dom.promptBox.classList.remove('hidden');
+    hud.dom.promptKeycap.textContent = 'E';
     hud.dom.promptText.textContent = `Calibrate ${nearRelay.landmark.name} (${nearRelay.distance.toFixed(1)} m)`;
-  } else if (!isDriving && roverDist <= 6.8) {
+  } else if (traversalMode === 'foot' && roverDist <= 6.8) {
     hud.dom.promptBox.classList.remove('hidden');
+    hud.dom.promptKeycap.textContent = 'E';
     hud.dom.promptText.textContent = `Enter Nomad 4x4 Rover (${roverDist.toFixed(1)} m)`;
-  } else if (isDriving && Math.abs(rover.speed) < 3.5 && activePos.y > 50) {
+  } else if (traversalMode === 'foot' && skiffDist <= 10.5) {
     hud.dom.promptBox.classList.remove('hidden');
-    hud.dom.promptText.textContent = 'Exit Rover on Foot for Steep Summit Trail';
+    hud.dom.promptKeycap.textContent = 'E';
+    hud.dom.promptText.textContent = `Helm Crescent Sail-Skiff (${skiffDist.toFixed(1)} m)`;
+  } else if (traversalMode === 'foot' && nearSkyRamp) {
+    hud.dom.promptBox.classList.remove('hidden');
+    hud.dom.promptKeycap.textContent = 'G';
+    hud.dom.promptText.textContent = 'Launch Solis Wingsail Glider from Sky-Ramp';
   } else {
     hud.dom.promptBox.classList.add('hidden');
   }
 
-  // 5. Discovery & Relay Toast
+  // 5. Toast Banner
   if (elapsedSec < taskManager.toastState.visibleUntil && !planner.isMapOpen) {
     hud.dom.toast.classList.remove('hidden');
     hud.dom.toastKicker.textContent = taskManager.toastState.kicker;
@@ -451,7 +510,7 @@ export function syncHudPanelsAndWorldLabels(hud, sim) {
     hud.dom.toast.classList.add('hidden');
   }
 
-  // 6. Top-Right Minimap
+  // 6. Top-Right Minimap (shows Highways, Sea Lanes, Thermal Rings, Rover & Skiff!)
   drawLiveMinimap(
     planner,
     hud.dom.minimapCanvas,
@@ -459,10 +518,11 @@ export function syncHudPanelsAndWorldLabels(hud, sim) {
     activeYaw,
     cameraCtrl.yaw,
     rover.position,
+    skiff.position,
     taskManager
   );
 
-  // 7. Interactive [M] World Map & Route Planner Modal
+  // 7. Interactive [M] 5-Biome Atlas & 8-Contract Gold Wax Stamp Ledger
   document.body.classList.toggle('map-modal-open', planner.isMapOpen);
   if (planner.isMapOpen) {
     hud.dom.mapModal.classList.remove('hidden');
@@ -473,15 +533,23 @@ export function syncHudPanelsAndWorldLabels(hud, sim) {
       activePos,
       activeYaw,
       rover.position,
-      isDriving,
+      skiff.position,
+      traversalMode,
       taskManager
     );
     hud.dom.routeSummary.innerHTML = `
-      <div class="summary-box"><span>TOTAL ROUTE</span><strong>${metrics.totalDistance} m (${planner.waypoints.length} stop${planner.waypoints.length === 1 ? '' : 's'})</strong></div>
-      <div class="summary-box ${metrics.maxSlopeDeg > 28 ? 'warn' : ''}"><span>PEAK INCLINE</span><strong>${metrics.maxSlopeDeg}° (${metrics.recommendedMode})</strong></div>
-      <div class="summary-box"><span>ELEVATION GAIN</span><strong>${sign}${metrics.elevationDelta} m</strong></div>
-      <div class="summary-box"><span>SURVEY PROGRESS</span><strong>${taskManager.calibratedRelays.size}/3 Relays · ${taskManager.collectedCaches.size}/6 Caches</strong></div>
+      <div class="summary-box"><span>PLOTTED ROUTE</span><strong>${metrics.totalDistance} m (${planner.waypoints.length} stop${planner.waypoints.length === 1 ? '' : 's'})</strong></div>
+      <div class="summary-box ${metrics.maxSlopeDeg > 28 ? 'warn' : ''}"><span>BEST TRAVERSAL</span><strong>${metrics.recommendedMode}</strong></div>
+      <div class="summary-box"><span>ELEVATION DELTA</span><strong>${sign}${metrics.elevationDelta} m</strong></div>
+      <div class="summary-box"><span>WORLD PROGRESS</span><strong>${taskManager.calibratedRelays.size}/4 Relays · ${taskManager.earnedStamps.size}/8 Stamps</strong></div>
     `;
+    hud.dom.stampsGrid.innerHTML = EXPEDITION_CONTRACTS.map((c) => {
+      const earned = taskManager.earnedStamps.has(c.id);
+      return `<div class="wax-stamp-card ${earned ? 'stamped' : ''}">
+        <span class="wax-seal">${earned ? '★' : c.code}</span>
+        <div><strong>${c.name}</strong><br/><span>${c.effect}</span></div>
+      </div>`;
+    }).join('');
     for (const btn of hud.dom.landmarkButtons.children) {
       btn.classList.toggle('active', btn.dataset.landmarkId === planner.activeLandmarkId);
     }

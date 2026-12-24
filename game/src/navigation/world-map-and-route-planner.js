@@ -11,6 +11,7 @@ import {
 import {
   sampleHighwaySpline,
   sampleAlpineFootTrail,
+  sampleMaritimeSeaLanes,
   queryRoadAndBridgeSurface,
 } from '../world/roads-trails-and-viaduct.js';
 import {
@@ -18,6 +19,7 @@ import {
   SURVEY_CACHE_SITES,
   getLandmarkWorldPosition,
 } from '../world/horizon-landmarks.js';
+import { THERMAL_UPDRAFT_SITES } from '../entities/solis-wingsail-glider.js';
 
 export const MAP_EXTENT = 420; // Displays [-420, +420]m heart of Aurelia Sound & Crown Peak clearly!
 
@@ -146,6 +148,32 @@ export function renderTopographicBaseMap(resolution = 512) {
   strokeSampledPath(trails.canyon, 'rgba(12, 22, 34, 0.7)', 3.8);
   strokeSampledPath(trails.canyon, '#e8f4ff', 2.0, [4, 4]);
 
+  // Dashed cyan Maritime Sail-Skiff Sea Lanes across Crescent Strait & Gorge River!
+  const seaLanes = sampleMaritimeSeaLanes();
+  strokeSampledPath(seaLanes.atoll, 'rgba(6, 30, 44, 0.75)', 5.2);
+  strokeSampledPath(seaLanes.atoll, '#54fff2', 2.6, [7, 5]);
+  strokeSampledPath(seaLanes.gorge, 'rgba(6, 30, 44, 0.65)', 4.4);
+  strokeSampledPath(seaLanes.gorge, '#7ef7ff', 2.1, [6, 6]);
+
+  // Golden concentric Glider Thermal Updraft Rings on the 1:1 Cartographic Atlas!
+  for (const th of THERMAL_UPDRAFT_SITES) {
+    const tuv = worldToMapUV(th.x, th.z);
+    const tx = tuv.u * resolution;
+    const ty = tuv.v * resolution;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 214, 92, 0.88)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.arc(tx, ty, 13, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(tx, ty, 6.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // Subtle lat/long survey grid
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
   ctx.lineWidth = 1;
@@ -172,7 +200,7 @@ function buildSmartNavigationPolyline(startPos, waypoints) {
   const roads = sampleHighwaySpline();
   const trails = sampleAlpineFootTrail();
 
-  // Key road/trail graph nodes for natural open-world road routing
+  // Key road, trail & maritime sea-lane graph nodes for multi-modal open-world routing
   const navNodes = [
     { id: 'windmill', x: -236, z: 196 },
     { id: 'w_bend', x: -155, z: 240 },
@@ -180,6 +208,9 @@ function buildSmartNavigationPolyline(startPos, waypoints) {
     { id: 'bay_curve', x: 8, z: 198 },
     { id: 'bay_jct', x: 14, z: 150 },
     { id: 's_ramp', x: 12, z: 92 },
+    { id: 'harbour_pier', x: -48, z: 76 },
+    { id: 'strait_mid', x: -124, z: 46 },
+    { id: 'coral_atoll', x: -206, z: 20 },
     { id: 'viaduct_s', x: 14, z: 34 },
     { id: 'viaduct_mid', x: 26, z: -30 },
     { id: 'viaduct_n', x: 38, z: -94 },
@@ -191,8 +222,8 @@ function buildSmartNavigationPolyline(startPos, waypoints) {
     { id: 'trailhead', x: 126, z: -246 },
     { id: 'alpine_1', x: 154, z: -268 },
     { id: 'alpine_2', x: 178, z: -253 },
-    { id: 'alpine_3', x: 196, z: -267 },
-    { id: 'summit', x: 205, z: -285 },
+    { id: 'alpine_3', x: 190, z: -265 },
+    { id: 'summit', x: 197, z: -273 },
     { id: 'cove_beach', x: 126, z: 134 },
     { id: 'sandbar', x: 198, z: 134 },
     { id: 'basalt', x: 272, z: 136 },
@@ -204,6 +235,10 @@ function buildSmartNavigationPolyline(startPos, waypoints) {
     ['suncrest', 'bay_curve'],
     ['bay_curve', 'bay_jct'],
     ['bay_jct', 's_ramp'],
+    ['s_ramp', 'harbour_pier'],
+    ['harbour_pier', 'strait_mid'],
+    ['strait_mid', 'coral_atoll'],
+    ['coral_atoll', 'pharos'],
     ['s_ramp', 'viaduct_s'],
     ['viaduct_s', 'viaduct_mid'],
     ['viaduct_mid', 'viaduct_n'],
@@ -464,6 +499,7 @@ export function computeRouteElevationAndModeAdvice(routeSamples) {
   let dist = 0;
   let maxSlope = 0;
   let hasFootTrail = false;
+  let hasSea = false;
   let hasFord = false;
 
   for (let i = 1; i < routeSamples.length; i++) {
@@ -476,13 +512,16 @@ export function computeRouteElevationAndModeAdvice(routeSamples) {
       if (slope > maxSlope) maxSlope = slope;
     }
     if (b.surfaceType === 'foot_trail' || b.y > 62) hasFootTrail = true;
-    if (b.surfaceType === 'ford' || b.surfaceType === 'water_shoal') hasFord = true;
+    if (b.surfaceType === 'water_shoal') hasSea = true;
+    if (b.surfaceType === 'ford') hasFord = true;
   }
 
   const elevDelta = Math.round(routeSamples[routeSamples.length - 1].y - routeSamples[0].y);
-  let recommendedMode = '4x4 ROVER';
-  if (hasFootTrail || maxSlope > 28) recommendedMode = '4x4 + FOOT';
-  else if (hasFord) recommendedMode = '4x4 FORD';
+  let recommendedMode = '4X4 ROVER';
+  if (hasSea && hasFootTrail) recommendedMode = 'SKIFF + GLIDER';
+  else if (hasSea) recommendedMode = 'SAIL-SKIFF';
+  else if (hasFootTrail || maxSlope > 28) recommendedMode = '4X4 + FOOT / GLIDE';
+  else if (hasFord) recommendedMode = '4X4 FORD';
 
   return {
     totalDistance: Math.round(dist),
@@ -547,7 +586,16 @@ export function updateWorldRouteChevrons(planner, activePos, elapsedSec) {
 /**
  * Draws the zoomed live Top-Right Minimap (`212x212`) with route, rover, landmarks, and FOV cone.
  */
-export function drawLiveMinimap(planner, canvas, activePos, activeYaw, cameraYaw, roverPos, taskManager) {
+export function drawLiveMinimap(
+  planner,
+  canvas,
+  activePos,
+  activeYaw,
+  cameraYaw,
+  roverPos,
+  skiffPos,
+  taskManager
+) {
   const ctx = canvas.getContext('2d');
   const w = canvas.width;
   const h = canvas.height;
@@ -618,13 +666,26 @@ export function drawLiveMinimap(planner, canvas, activePos, activeYaw, cameraYaw
     ctx.stroke();
   }
 
-  // Parked / Driven Rover icon
+  // Parked / Driven Rover icon (Amber square) & Crescent Sail-Skiff icon (Cyan boat diamond)
   const rp = toLocal(roverPos.x, roverPos.z);
   ctx.fillStyle = '#ff7838';
   ctx.strokeStyle = '#fff5e4';
   ctx.lineWidth = 1.8;
-  ctx.fillRect(rp.px - 5, rp.py - 5, 10, 10);
-  ctx.strokeRect(rp.px - 5, rp.py - 5, 10, 10);
+  ctx.fillRect(rp.px - 4.5, rp.py - 4.5, 9, 9);
+  ctx.strokeRect(rp.px - 4.5, rp.py - 4.5, 9, 9);
+
+  if (skiffPos) {
+    const sp = toLocal(skiffPos.x, skiffPos.z);
+    ctx.save();
+    ctx.translate(sp.px, sp.py);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = '#3cf2ff';
+    ctx.strokeStyle = '#071b29';
+    ctx.lineWidth = 1.8;
+    ctx.fillRect(-4.5, -4.5, 9, 9);
+    ctx.strokeRect(-4.5, -4.5, 9, 9);
+    ctx.restore();
+  }
 
   // Active Explorer / Vehicle directional arrow at center
   ctx.save();
@@ -661,7 +722,8 @@ export function drawFullCartographicWorldMap(
   activePos,
   activeYaw,
   roverPos,
-  isDriving,
+  skiffPos,
+  traversalMode,
   taskManager
 ) {
   const ctx = mapCanvas.getContext('2d');
@@ -709,9 +771,18 @@ export function drawFullCartographicWorldMap(
     ctx.stroke();
   }
 
-  // Landmark Diamonds & Crisp Map Callout Labels
-  ctx.font = 'bold 10.5px "Segoe UI", sans-serif';
+  // Landmark Diamonds & Clean Non-Overlapping Map Callout Labels (top 7 geographic anchors)
+  ctx.font = 'bold 9.5px "Segoe UI", sans-serif';
   ctx.textAlign = 'center';
+  const mapLabelIds = new Set([
+    'helios_viaduct',
+    'coral_atoll',
+    'pharos_lighthouse',
+    'zenith_spire',
+    'crescent_harbour',
+    'verdant_windmill',
+    'basalt_arch',
+  ]);
   for (const lm of LANDMARK_REGISTRY) {
     const p = toMapPx(lm.x, lm.z);
     const calibrated = taskManager.calibratedRelays.has(lm.id);
@@ -719,19 +790,20 @@ export function drawFullCartographicWorldMap(
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(Math.PI / 4);
-    ctx.fillStyle = calibrated ? '#4ce08a' : lm.isPrimaryRelay ? '#ffbe4f' : '#f2f6fa';
+    ctx.fillStyle = calibrated ? '#4ce08a' : lm.isPrimaryRelay ? '#ffbe4f' : '#d8ecff';
     ctx.strokeStyle = '#081522';
-    ctx.lineWidth = 2.2;
-    const r = lm.isPrimaryRelay ? 6.5 : 5.0;
+    ctx.lineWidth = 2;
+    const r = lm.isPrimaryRelay ? 6.2 : 4.2;
     ctx.fillRect(-r, -r, r * 2, r * 2);
     ctx.strokeRect(-r, -r, r * 2, r * 2);
     ctx.restore();
 
+    if (!mapLabelIds.has(lm.id)) continue;
     const label = `[${lm.keyNumber}] ${lm.shortName}`;
-    const tw = ctx.measureText(label).width + 10;
-    const ly = p.y - 14;
-    ctx.fillStyle = 'rgba(9, 21, 35, 0.86)';
-    ctx.fillRect(p.x - tw * 0.5, ly - 10, tw, 14);
+    const tw = ctx.measureText(label).width + 8;
+    const ly = lm.id === 'crescent_harbour' ? p.y + 18 : p.y - 12;
+    ctx.fillStyle = 'rgba(9, 21, 35, 0.88)';
+    ctx.fillRect(p.x - tw * 0.5, ly - 10, tw, 13);
     ctx.fillStyle = calibrated ? '#84ffba' : '#fff6df';
     ctx.fillText(label, p.x, ly);
   }
@@ -743,28 +815,41 @@ export function drawFullCartographicWorldMap(
     ctx.strokeStyle = '#061a24';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, 7.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#041821';
-    ctx.font = 'bold 10px sans-serif';
-    ctx.fillText(String(idx + 1), p.x, p.y + 3.5);
+    ctx.font = 'bold 9.5px sans-serif';
+    ctx.fillText(String(idx + 1), p.x, p.y + 3.2);
   });
 
-  // Nomad 4x4 Rover marker
+  // Nomad 4x4 Rover & Crescent Sail-Skiff markers
   const rp = toMapPx(roverPos.x, roverPos.z);
   ctx.fillStyle = '#ff7a3d';
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 2;
-  ctx.fillRect(rp.x - 6, rp.y - 6, 12, 12);
-  ctx.strokeRect(rp.x - 6, rp.y - 6, 12, 12);
+  ctx.lineWidth = 1.8;
+  ctx.fillRect(rp.x - 5.5, rp.y - 5.5, 11, 11);
+  ctx.strokeRect(rp.x - 5.5, rp.y - 5.5, 11, 11);
+
+  if (skiffPos) {
+    const sp = toMapPx(skiffPos.x, skiffPos.z);
+    ctx.save();
+    ctx.translate(sp.x, sp.y);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = '#3cf2ff';
+    ctx.strokeStyle = '#061824';
+    ctx.lineWidth = 1.8;
+    ctx.fillRect(-5, -5, 10, 10);
+    ctx.strokeRect(-5, -5, 10, 10);
+    ctx.restore();
+  }
 
   // Explorer / Active Player directional marker
   const ap = toMapPx(activePos.x, activePos.z);
   ctx.save();
   ctx.translate(ap.x, ap.y);
   ctx.rotate(Math.PI - activeYaw);
-  ctx.fillStyle = isDriving ? '#ffb347' : '#ffffff';
+  ctx.fillStyle = traversalMode === 'glider' ? '#ffe066' : traversalMode === 'rover' ? '#ffb347' : '#ffffff';
   ctx.strokeStyle = '#071422';
   ctx.lineWidth = 2.2;
   ctx.beginPath();

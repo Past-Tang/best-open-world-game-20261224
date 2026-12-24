@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Solstice Crown — 3D Open-World Cartographer &amp; Rover Expedition</title>
+  <title>Solstice Crown — 4-Mode 3D Open-World Archipelago &amp; Cartographer</title>
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="./styles/hud-and-cartography.css" />
   <script type="importmap">
@@ -21,70 +21,76 @@
     <!-- 3D Landmark & Waypoint Screen-Space Markers -->
     <div id="world-markers-layer" aria-hidden="true"></div>
 
-    <!-- Top-Left: Active Expedition Task & Survey Progress -->
+    <!-- Top-Left: Active Expedition Contract & Gold Wax Stamp Tally -->
     <section id="expedition-task-panel" class="hud-card">
       <div class="task-header-row">
-        <span id="task-stage-pill" class="hud-pill accent-gold">EXPEDITION TASK 1 / 3</span>
-        <span id="survey-discovery-counter" class="discovery-tally">RELAYS 0/3 · CACHES 1/6</span>
+        <span id="task-stage-pill" class="hud-pill accent-gold">CONTRACT I / IV</span>
+        <span id="survey-discovery-counter" class="discovery-tally">RELAYS 0/4 · STAMPS 0/8</span>
       </div>
-      <h1 id="active-task-title">Cross Helios Viaduct &amp; Calibrate Summit Relay</h1>
-      <p id="active-task-detail">Drive the Nomad 4x4 Rover north across Cinnabar Gorge, or plot a custom route on the Cartographic Map [M].</p>
+      <h1 id="active-task-title">Contract I: Helios Viaduct &amp; Gorge Thermals</h1>
+      <p id="active-task-detail">Drive 4x4 Rover [E] onto Helios Viaduct, or sail Crescent Skiff [E] across the strait to Coral Atoll.</p>
       <div id="task-checklist" class="task-checklist"></div>
       <div class="route-target-metrics">
         <div class="metric-chip">
           <span class="metric-label">ROUTE DIST</span>
-          <strong id="hud-route-distance">385 m</strong>
+          <strong id="hud-route-distance">211 m</strong>
         </div>
         <div class="metric-chip">
           <span class="metric-label">ELEV DELTA</span>
-          <strong id="hud-route-elevation">+72 m</strong>
+          <strong id="hud-route-elevation">+11 m</strong>
         </div>
         <div class="metric-chip">
           <span class="metric-label">BEST MODE</span>
-          <strong id="hud-recommended-mode">4x4 + FOOT</strong>
+          <strong id="hud-recommended-mode">4X4 ROVER</strong>
         </div>
       </div>
     </section>
 
-    <!-- Top-Center: Horizon Compass & Landmark Bearings -->
+    <!-- Top-Center: Horizon Compass & 5-Biome Indicator -->
     <header id="compass-bearing-strip" class="hud-card">
       <canvas id="compass-ribbon-canvas" width="380" height="36"></canvas>
       <div class="region-biome-line">
-        <span id="current-region-name">SUNCREST OVERLOOK</span>
+        <span id="current-region-name">SUNCREST COASTAL MEADOW</span>
         <span class="dot-sep">•</span>
-        <span id="current-biome-badge">COASTAL TERRACE · 24m ASL</span>
+        <span id="current-biome-badge">SUNLIT HARBOUR MEADOW · 18m ASL</span>
       </div>
     </header>
 
-    <!-- Top-Right: 1:1 Topographic Minimap & Plotted Route -->
+    <!-- Top-Right: 1:1 5-Biome Topographic Minimap (Land + Sea + Thermals) -->
     <aside id="minimap-navigation-panel" class="hud-card">
       <div class="minimap-top-bar">
-        <span class="minimap-title">AURELIA SOUND MAP</span>
-        <button id="open-map-btn" type="button" class="map-hotkey-btn">[M] ROUTE PLANNER</button>
+        <span class="minimap-title">5-BIOME ATLAS</span>
+        <button id="open-map-btn" type="button" class="map-hotkey-btn">[M] ATLAS &amp; STAMPS</button>
       </div>
       <div class="minimap-frame">
         <canvas id="minimap-canvas" width="212" height="212"></canvas>
       </div>
       <div class="minimap-legend-row">
         <span class="legend-item"><i class="swatch swatch-road"></i>Road</span>
-        <span class="legend-item"><i class="swatch swatch-trail"></i>Trail</span>
-        <span class="legend-item"><i class="swatch swatch-route"></i>Route</span>
-        <span class="legend-item"><i class="swatch swatch-rover"></i>Rover</span>
+        <span class="legend-item"><i class="swatch swatch-sea"></i>Sea</span>
+        <span class="legend-item"><i class="swatch swatch-rover"></i>4x4</span>
+        <span class="legend-item"><i class="swatch swatch-skiff"></i>Skiff</span>
       </div>
     </aside>
 
-    <!-- Center-Top Discovery & Relay Completion Banner -->
+    <!-- Center-Top World-Shaping Relay & Wax Stamp Banner -->
     <div id="landmark-discovery-toast" class="discovery-toast hidden" role="status">
-      <div id="toast-kicker" class="toast-kicker">LANDMARK RELAY CALIBRATED</div>
-      <div id="toast-headline" class="toast-headline">ZENITH ASTRAL SPIRE — MOUNT SOLIS (96m)</div>
-      <div id="toast-subline" class="toast-subline">Horizon telemetry synchronized across Aurelia Sound</div>
+      <div id="toast-kicker" class="toast-kicker">WORLD-SHAPING RELAY CALIBRATED</div>
+      <div id="toast-headline" class="toast-headline">ZENITH ASTRAL SPIRE — MOUNT SOLIS (112m)</div>
+      <div id="toast-subline" class="toast-subline">Horizon triangulation &amp; canyon thermals unlocked</div>
     </div>
 
-    <!-- Bottom-Left: Foot & Nomad 4x4 Rover Traversal Telemetry -->
+    <!-- Bottom-Left: 4-Mode Traversal Bar & Live Telemetry (Foot / 4x4 Rover / Sail-Skiff / Glider) -->
     <section id="traversal-telemetry-panel" class="hud-card">
+      <div id="traversal-mode-switcher" class="mode-switcher-bar">
+        <span data-mode="foot" class="mode-chip active">FOOT</span>
+        <span data-mode="rover" class="mode-chip">4X4 ROVER</span>
+        <span data-mode="skiff" class="mode-chip">SAIL-SKIFF</span>
+        <span data-mode="glider" class="mode-chip">GLIDER [G]</span>
+      </div>
       <div class="mode-status-row">
         <span id="traversal-mode-badge" class="mode-badge mode-foot">ON FOOT · EXPLORER</span>
-        <span id="surface-traction-label" class="surface-pill">OCHRE ROAD · GRIP 100%</span>
+        <span id="surface-traction-label" class="surface-pill">OCHRE HIGHWAY · GRIP 100%</span>
       </div>
       <div class="speed-and-slope-row">
         <div class="speed-readout">
@@ -94,81 +100,79 @@
         <div class="telemetry-bars">
           <div class="bar-group">
             <div class="bar-meta">
-              <span id="primary-energy-label">STAMINA / CLIMB</span>
+              <span id="primary-energy-label">STAMINA / LIFT</span>
               <span id="primary-energy-pct">100%</span>
             </div>
             <div class="bar-track"><div id="primary-energy-fill" class="bar-fill fill-cyan"></div></div>
           </div>
           <div class="bar-group">
             <div class="bar-meta">
-              <span>ROVER FUEL &amp; BOOST</span>
+              <span>4X4 SOLAR FUEL</span>
               <span id="rover-fuel-pct">94%</span>
             </div>
             <div class="bar-track"><div id="rover-fuel-fill" class="bar-fill fill-amber"></div></div>
           </div>
         </div>
         <div class="incline-box">
-          <span class="metric-label">SLOPE</span>
-          <strong id="telemetry-slope-deg">3°</strong>
+          <span id="secondary-metric-label" class="metric-label">SLOPE</span>
+          <strong id="telemetry-slope-deg">2°</strong>
         </div>
       </div>
     </section>
 
-    <!-- Bottom-Center: Seamless Vehicle / Relay Context Prompt -->
+    <!-- Bottom-Center: Seamless Vehicle / Skiff / Glider / Relay Prompt -->
     <div id="world-interaction-prompt" class="interaction-prompt">
-      <span class="keycap">E</span>
-      <span id="interaction-prompt-text">Enter Nomad 4x4 Rover (3.8 m)</span>
+      <span id="interaction-keycap" class="keycap">E</span>
+      <span id="interaction-prompt-text">Enter Nomad 4x4 Rover (5.9 m)</span>
     </div>
 
-    <!-- Bottom-Right: Compact Controls & Sound Toggle -->
+    <!-- Bottom-Right: Compact 4-Mode Controls & Sound Toggle -->
     <footer id="controls-legend-strip" class="hud-card">
-      <span><b>WASD</b> Move/Drive</span>
-      <span><b>Shift</b> Sprint/Boost</span>
-      <span><b>Space</b> Jump/Brake</span>
-      <span><b>E</b> Rover/Relay</span>
-      <span><b>M</b> Map</span>
+      <span><b>WASD</b> Move/Steer</span>
+      <span><b>Shift</b> Boost</span>
+      <span><b>E</b> Rover/Skiff/Relay</span>
+      <span><b>G</b> Glider</span>
+      <span><b>M</b> Atlas</span>
       <button id="audio-toggle-btn" type="button" class="audio-pill">AUDIO READY</button>
     </footer>
 
-    <!-- Interactive Cartographic World Map & Multi-Stop Route Planner [M] -->
-    <section id="cartographic-map-modal" class="cartography-overlay hidden" aria-label="Cartographic World Map and Route Planner">
+    <!-- Interactive 5-Biome Cartographic Atlas & 8-Contract Stamp Ledger [M] -->
+    <section id="cartographic-map-modal" class="cartography-overlay hidden" aria-label="Cartographic Atlas and Contract Ledger">
       <div class="cartography-folio">
         <div class="folio-header">
           <div>
-            <span class="hud-pill accent-cyan">CARTOGRAPHIC SURVEY FOLIO · 1:1 TERRAIN MATCH</span>
-            <h2>Aurelia Sound &amp; Crown Peak — World Map &amp; Route Planner</h2>
+            <span class="hud-pill accent-cyan">5-BIOME CARTOGRAPHIC ATLAS · LAND + SEA + THERMAL ROUTES</span>
+            <h2>Aurelia Sound &amp; Crown Peak — Route Planner &amp; Field Stamp Ledger</h2>
           </div>
           <div class="folio-actions">
-            <button id="clear-route-btn" type="button" class="folio-btn">Clear Custom Stops</button>
-            <button id="close-map-btn" type="button" class="folio-btn primary">Resume 3D Vista [M]</button>
+            <button id="clear-route-btn" type="button" class="folio-btn">Reset Route</button>
+            <button id="close-map-btn" type="button" class="folio-btn primary">Resume 3D World [M]</button>
           </div>
         </div>
 
         <div class="folio-body">
           <div class="map-canvas-column">
             <div class="world-map-stage">
-              <canvas id="world-map-canvas" width="460" height="460"></canvas>
-              <div class="map-click-hint">Click map to set waypoint · Shift+Click to chain multi-stop route</div>
+              <canvas id="world-map-canvas" width="416" height="416"></canvas>
+              <div class="map-click-hint">Click to plot route · Shift+Click multi-stop · Cyan = Sea Lane · Gold = Glider Thermal</div>
             </div>
           </div>
 
           <div class="route-intel-column">
             <div class="intel-section">
-              <h3>Plotted Route &amp; Elevation Profile</h3>
-              <canvas id="route-elevation-canvas" width="300" height="104"></canvas>
+              <h3>Multi-Modal Route &amp; Elevation Profile</h3>
+              <canvas id="route-elevation-canvas" width="308" height="86"></canvas>
               <div id="route-comparison-summary" class="route-summary-grid"></div>
             </div>
 
             <div class="intel-section">
-              <h3>Horizon Landmarks (Quick-Plot Route)</h3>
-              <div id="map-landmark-buttons" class="landmark-button-list"></div>
+              <h3>Cartographer's Field Stamp Ledger (8 Contracts)</h3>
+              <div id="contract-stamps-grid" class="stamps-ledger-grid"></div>
             </div>
 
             <div class="intel-section">
-              <h3>Expedition Log &amp; Biome Trade-Offs</h3>
-              <p id="route-advisor-note" class="advisor-note">
-                Ochre highways &amp; Helios Span Viaduct maximize 4x4 speed (92 km/h). Steep Mount Solis stairs (&gt;30°) require dismounting on foot [E] at the Upper Trailhead.
-              </p>
+              <h3>Quick-Plot Horizon Destinations</h3>
+              <div id="map-landmark-buttons" class="landmark-button-list"></div>
             </div>
           </div>
         </div>

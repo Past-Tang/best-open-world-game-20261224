@@ -118,9 +118,9 @@ export function startAmbientSoundscapeOnGesture(audio) {
 export function updateEngineGravelAndWindAudio(audio, state) {
   if (!audio.started || !audio.ctx || audio.muted) return;
   const now = audio.ctx.currentTime;
-  const { isDriving, rover, explorer } = state;
+  const { traversalMode, rover, skiff, glider, explorer } = state;
 
-  if (isDriving) {
+  if (traversalMode === 'rover') {
     const absSpeed = Math.abs(rover.speed);
     const rpmNorm = Math.min(1.25, absSpeed / 22 + (rover.isBoosting ? 0.25 : 0));
     audio.engineOscA.frequency.setTargetAtTime(52 + rpmNorm * 82, now, 0.08);
@@ -131,15 +131,34 @@ export function updateEngineGravelAndWindAudio(audio, state) {
     const surfaceRough = rover.currentSurface.surfaceType === 'highway' ? 0.55 : 1.15;
     audio.tireFilter.frequency.setTargetAtTime(340 + absSpeed * 22, now, 0.1);
     audio.tireGain.gain.setTargetAtTime(Math.min(0.16, absSpeed * 0.006 * surfaceRough), now, 0.1);
+  } else if (traversalMode === 'skiff') {
+    // Hull water wake wash & billowing canvas breeze
+    const kts = Math.abs(skiff.speed);
+    audio.engineGain.gain.setTargetAtTime(0.0, now, 0.12);
+    audio.tireFilter.frequency.setTargetAtTime(250 + kts * 28, now, 0.12);
+    audio.tireGain.gain.setTargetAtTime(Math.min(0.18, 0.02 + kts * 0.013), now, 0.12);
+  } else if (traversalMode === 'glider') {
+    // Soaring wingsail airflow & warm harmonic thermal hum
+    const air = glider.airspeed;
+    audio.engineOscA.frequency.setTargetAtTime(glider.inThermal ? 196 : 110, now, 0.15);
+    audio.engineOscB.frequency.setTargetAtTime(glider.inThermal ? 294 : 165, now, 0.15);
+    audio.engineGain.gain.setTargetAtTime(glider.inThermal ? 0.065 : 0.012, now, 0.15);
+    audio.tireFilter.frequency.setTargetAtTime(480 + air * 18, now, 0.12);
+    audio.tireGain.gain.setTargetAtTime(Math.min(0.14, air * 0.0055), now, 0.12);
   } else {
-    audio.engineGain.gain.setTargetAtTime(0.012, now, 0.15);
+    audio.engineGain.gain.setTargetAtTime(0.008, now, 0.15);
     audio.tireGain.gain.setTargetAtTime(0.0, now, 0.12);
   }
 
-  const altitude = isDriving ? rover.position.y : explorer.position.y;
-  const altFactor = Math.max(0, Math.min(1, altitude / 95));
-  audio.windFilter.frequency.setTargetAtTime(240 + altFactor * 320, now, 0.2);
-  audio.windGain.gain.setTargetAtTime(0.03 + altFactor * 0.09, now, 0.2);
+  const altitude =
+    traversalMode === 'rover'
+      ? rover.position.y
+      : traversalMode === 'glider'
+        ? glider.position.y
+        : explorer.position.y;
+  const altFactor = Math.max(0, Math.min(1, altitude / 110));
+  audio.windFilter.frequency.setTargetAtTime(240 + altFactor * 360, now, 0.2);
+  audio.windGain.gain.setTargetAtTime(0.03 + altFactor * 0.11, now, 0.2);
 }
 
 ProceduralOpenWorldAudio.prototype.playFootstepImpact = function playFootstepImpact(isJump) {

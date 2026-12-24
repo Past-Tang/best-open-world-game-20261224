@@ -1,7 +1,8 @@
-// Solstice Crown: Open-World Cartographer & Rover Expedition
+// Solstice Crown v2: 4-Mode 3D Open-World Archipelago & Cartographer
 // Deterministic Node 22 packager for make.fun best-open-world-game-20261224-0000.
-// Copies static offline game/ and real browser renders in screenshots/ to /output
-// (or MAKEFUN_OUTPUT_DIR locally) and emits canonical /output/dossier.json.
+// Copies static offline game/ (On Foot + 4x4 Rover + Sail-Skiff + Wingsail Glider across 5 biomes)
+// and 4 real 1280x800 browser renders in screenshots/ to /output (or MAKEFUN_OUTPUT_DIR locally),
+// emitting canonical /output/dossier.json via vendored makefun-game.ts.
 
 import {
   closeSync,

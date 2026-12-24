@@ -1,7 +1,6 @@
-// Solstice Crown: 3D Open-World Cartographer & Rover Expedition
-// Main simulation orchestrator: sunlit sky & directional lighting, terrain & ocean,
-// road/viaduct/trail network, 5 horizon landmarks, seamless foot & 4x4 rover traversal,
-// 1:1 cartographic route planner, and deterministic playable staging presets (?shot=1..4).
+// Solstice Crown v2: 4-Mode 3D Open-World Archipelago & Cartographer
+// Seamless On-Foot, Nomad 4x4 Rover, Crescent Lateen Sail-Skiff, and Solis Wingsail Glider
+// across 5 distinct biomes with world-shaping relays and 8 stamped expedition contracts.
 
 import * as THREE from 'three';
 import {
@@ -18,6 +17,7 @@ import {
   buildHorizonLandmarksAndCaches,
   animateLandmarkBeaconsAndSails,
   setRelayVisualCalibrated,
+  setWorldShapingSeaGatesLit,
 } from './world/horizon-landmarks.js';
 import {
   ExplorerOnFoot,
@@ -27,8 +27,19 @@ import {
 import {
   NomadRoverVehicle,
   updateVehiclePhysicsAndSuspension,
-  emitRoverTireDustAndTrails,
 } from './entities/nomad-rover-vehicle.js';
+import {
+  CrescentSailSkiff,
+  updateSailSkiffWindAndRudder,
+  emitSkiffBowWakeAndFoam,
+} from './entities/crescent-sail-skiff.js';
+import {
+  SolisWingsailGlider,
+  syncExplorerInGliderHarness,
+  updateWingsailLiftAndThermals,
+  emitWingtipWindRibbons,
+  stepGliderStreamDecayWhenStowed,
+} from './entities/solis-wingsail-glider.js';
 import {
   CartographicMapAndRoutePlanner,
   updateWorldRouteChevrons,
@@ -67,14 +78,12 @@ function createCloudBandTexture() {
       [-0.95, 0.24, 0.48, 0.52],
       [0.98, 0.22, 0.52, 0.48],
     ];
-    // Warm apricot-gold underside shading
     ctx.fillStyle = 'rgba(255, 196, 128, 0.46)';
     for (const [ox, oy, sx, sy] of puffs) {
       ctx.beginPath();
       ctx.ellipse(cx + ox * rx, cy + oy * ry + 7, rx * sx, ry * sy * 0.85, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Crisp sunlit ivory cloud tops
     ctx.fillStyle = 'rgba(255, 250, 238, 0.74)';
     for (const [ox, oy, sx, sy] of puffs) {
       ctx.beginPath();
@@ -83,14 +92,15 @@ function createCloudBandTexture() {
     }
   };
 
-  const clusters = [
+  for (const [x, y, rx, ry] of [
     [110, 138, 62, 22],
     [295, 108, 78, 26],
     [485, 146, 68, 21],
     [680, 114, 84, 28],
     [885, 134, 72, 24],
-  ];
-  for (const [x, y, rx, ry] of clusters) drawCloudCluster(x, y, rx, ry);
+  ]) {
+    drawCloudCluster(x, y, rx, ry);
+  }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
@@ -110,10 +120,8 @@ function createSunlitSkyDome() {
     const vy = pos.getY(i);
     const vz = pos.getZ(i);
     const yNorm = Math.max(-0.1, Math.min(1, vy / 1450));
-    const vDir = new THREE.Vector3(vx, vy, vz).normalize();
-    const sunAlign = Math.max(0, vDir.dot(sunDir));
+    const sunAlign = Math.max(0, new THREE.Vector3(vx, vy, vz).normalize().dot(sunDir));
 
-    // Golden-hour palette: warm apricot-gold horizon -> turquoise-azure mid-sky -> deep cerulean zenith!
     let r;
     let g;
     let b;
@@ -134,7 +142,6 @@ function createSunlitSkyDome() {
       b = 0.86 * (1 - t) + 0.58 * t;
     }
 
-    // Warm golden solar scatter glow around the Northwest golden-hour sun
     const glow = Math.pow(sunAlign, 7) * 0.42;
     colors[i * 3] = Math.min(1, r + glow * 1.1);
     colors[i * 3 + 1] = Math.min(1, g + glow * 0.78);
@@ -142,17 +149,16 @@ function createSunlitSkyDome() {
   }
   skyGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
-  const skyMat = new THREE.MeshBasicMaterial({
-    vertexColors: true,
-    side: THREE.BackSide,
-    depthWrite: false,
-    fog: false,
-  });
+  const dome = new THREE.Mesh(
+    skyGeo,
+    new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+    })
+  );
 
-  const dome = new THREE.Mesh(skyGeo, skyMat);
-  dome.name = 'SunlitSkyDome';
-
-  // Stylized Golden-Hour Cloud Ribbon Cylinder ringing the horizon skyline
   const cloudCyl = new THREE.Mesh(
     new THREE.CylinderGeometry(1280, 1280, 340, 40, 1, true),
     new THREE.MeshBasicMaterial({
@@ -167,8 +173,6 @@ function createSunlitSkyDome() {
   cloudCyl.position.y = 205;
   dome.add(cloudCyl);
 
-  // Visible Glowing Golden-Hour Sun Disc & Soft Corona Halo in the Northwest sky
-  const sunPos = new THREE.Vector3(-330, 185, -820);
   const coronaCanvas = document.createElement('canvas');
   coronaCanvas.width = 128;
   coronaCanvas.height = 128;
@@ -189,16 +193,22 @@ function createSunlitSkyDome() {
       fog: false,
     })
   );
-  sunHalo.position.copy(sunPos);
+  sunHalo.position.set(-330, 185, -820);
   sunHalo.lookAt(0, 0, 0);
   dome.add(sunHalo);
 
   return dome;
 }
 
+export function getActiveWorldPosition(sim) {
+  if (sim.traversalMode === 'rover') return sim.rover.position;
+  if (sim.traversalMode === 'skiff') return sim.skiff.position;
+  if (sim.traversalMode === 'glider') return sim.glider.position;
+  return sim.explorer.position;
+}
+
 export function toggleFootAndVehicleTraversal(sim) {
-  if (sim.isDriving) {
-    // Dismount Rover onto safe left/right road shoulder
+  if (sim.traversalMode === 'rover') {
     const rightX = Math.cos(sim.rover.yaw);
     const rightZ = -Math.sin(sim.rover.yaw);
     const exitX = sim.rover.position.x - rightX * 2.45;
@@ -206,114 +216,201 @@ export function toggleFootAndVehicleTraversal(sim) {
     const ty = sampleTerrainHeight(exitX, exitZ);
     const surf = queryRoadAndBridgeSurface(exitX, exitZ, ty, sim.rover.position.y + 1.5);
 
-    sim.isDriving = false;
+    sim.traversalMode = 'foot';
     sim.explorer.position.set(exitX, Math.max(-0.5, surf.groundY), exitZ);
     sim.explorer.velocity.set(0, 0, 0);
     sim.explorer.yaw = sim.rover.yaw;
     sim.explorer.setVisible(true);
+    sim.explorer.foldedWingsail.visible = true;
     sim.explorer.syncTransform();
     return;
   }
 
-  const dist = sim.explorer.position.distanceTo(sim.rover.position);
-  if (dist <= 6.8) {
-    sim.isDriving = true;
+  if (sim.traversalMode === 'skiff') {
+    // Step ashore onto Crescent Harbour Pier or nearest sandy atoll/beach
+    const nearPier = Math.hypot(sim.skiff.position.x + 48, sim.skiff.position.z - 76) < 16;
+    const exitX = nearPier ? -46.0 : sim.skiff.position.x + Math.sin(sim.skiff.yaw) * 4.2;
+    const exitZ = nearPier ? 84.0 : sim.skiff.position.z + Math.cos(sim.skiff.yaw) * 4.2;
+    const ty = sampleTerrainHeight(exitX, exitZ);
+    if (nearPier || ty > -0.65) {
+      sim.traversalMode = 'foot';
+      sim.explorer.position.set(exitX, nearPier ? 1.55 : Math.max(0.15, ty), exitZ);
+      sim.explorer.velocity.set(0, 0, 0);
+      sim.explorer.mesh.rotation.z = 0;
+      sim.explorer.bodyPivot.rotation.x = 0;
+      if (sim.explorer.shadowDisc) sim.explorer.shadowDisc.visible = true;
+      sim.explorer.setVisible(true);
+      sim.explorer.foldedWingsail.visible = true;
+      sim.explorer.syncTransform();
+    }
+    return;
+  }
+
+  if (sim.traversalMode === 'glider') {
+    toggleWingsailGlider(sim);
+    return;
+  }
+
+  const roverDist = sim.explorer.position.distanceTo(sim.rover.position);
+  const skiffDist = sim.explorer.position.distanceTo(sim.skiff.position);
+
+  if (roverDist <= 7.0 && roverDist <= skiffDist) {
+    sim.traversalMode = 'rover';
     sim.explorer.setVisible(false);
+    sim.cameraCtrl.manualOrbitHoldTimer = 0;
+  } else if (skiffDist <= 11.0) {
+    sim.traversalMode = 'skiff';
+    sim.explorer.setVisible(true);
+    if (sim.explorer.shadowDisc) sim.explorer.shadowDisc.visible = false;
     sim.cameraCtrl.manualOrbitHoldTimer = 0;
   }
 }
 
-/**
- * Deterministic playable staging presets (?shot=1..4) so real browser renders capture
- * four distinct, readable gameplay moments while remaining 100% live and interactive.
- */
+export function toggleWingsailGlider(sim) {
+  if (sim.traversalMode === 'glider') {
+    sim.glider.stow();
+    sim.traversalMode = 'foot';
+    sim.explorer.mesh.rotation.z = 0;
+    sim.explorer.bodyPivot.rotation.x = 0;
+    if (sim.explorer.shadowDisc) sim.explorer.shadowDisc.visible = true;
+    sim.explorer.foldedWingsail.visible = true;
+    const ty = sampleTerrainHeight(sim.explorer.position.x, sim.explorer.position.z);
+    if (ty < -0.6) {
+      sim.explorer.snapToSurface(-45.5, 86.0, true);
+    } else {
+      sim.explorer.velocity.set(0, 0, 0);
+      sim.explorer.syncTransform();
+    }
+    return;
+  }
+
+  if (sim.traversalMode !== 'foot') return;
+  const nearSkyRamp =
+    Math.hypot(sim.explorer.position.x - 189, sim.explorer.position.z + 266) < 18 ||
+    Math.hypot(sim.explorer.position.x - 48, sim.explorer.position.z - 58) < 16;
+
+  if (nearSkyRamp || sim.explorer.position.y > 11.5 || !sim.explorer.onGround) {
+    const launchPos = sim.explorer.position.clone();
+    if (nearSkyRamp) launchPos.y += 2.4;
+    const launchHeading = Math.atan2(-Math.sin(sim.cameraCtrl.yaw), -Math.cos(sim.cameraCtrl.yaw));
+    sim.traversalMode = 'glider';
+    sim.explorer.setVisible(true);
+    if (sim.explorer.shadowDisc) sim.explorer.shadowDisc.visible = false;
+    sim.explorer.foldedWingsail.visible = false;
+    sim.glider.deployFrom(launchPos, launchHeading, 18.2);
+    sim.cameraCtrl.manualOrbitHoldTimer = 0;
+  }
+}
+
 export function applyDeterministicStagePreset(sim, shotParam) {
   if (!shotParam) return;
 
   if (shotParam === '1') {
-    // Cover: Explorer on foot beside Nomad 4x4 Rover at Bayview Turnout framing Turquoise Bay, Ochre Road, Viaduct & 3 Landmarks!
-    sim.isDriving = false;
+    // Cover: Foot + 4x4 Rover above Crescent Harbour Pier & Boardable Sun-Emblem Sail-Skiff, Coral Atoll, Viaduct & Mount Solis!
+    sim.traversalMode = 'foot';
     sim.explorer.setVisible(true);
-    sim.explorer.snapToSurface(7.6, 121.6, true);
+    sim.explorer.snapToSurface(6.4, 121.4, true);
     sim.explorer.yaw = 2.42;
     sim.explorer.syncTransform();
 
-    sim.rover.snapToGround(12.5, 118.2, 2.78, true);
-    sim.taskManager.discoveredRegions.add('AURELIA SOUND PENINSULA');
+    sim.rover.snapToGround(12.0, 118.0, 2.78, true);
+    sim.skiff.position.set(-47.5, 0.08, 68.5);
+    sim.skiff.yaw = -2.25;
+    sim.skiff.sailTrim = 0.58;
+    sim.skiff.syncTransform(0);
+
+    sim.taskManager.discoveredRegions.add('SUNCREST COASTAL MEADOW');
+    sim.taskManager.discoveredRegions.add('CRESCENT HARBOUR VILLAGE');
     sim.taskManager.collectedCaches.add('cache_overlook');
+    sim.taskManager.earnedStamps.add('stamp_windmill');
     const c0 = sim.landmarkHandles.cacheMeshes.get('cache_overlook');
     if (c0) c0.group.visible = false;
 
     sim.planner.setDestinationLandmark('helios_viaduct', sim.explorer.position);
     sim.cameraCtrl.setImmediatePose(
-      new THREE.Vector3(6.2, sim.explorer.position.y + 4.5, 130.8),
-      new THREE.Vector3(14.5, 22.8, -22.0),
-      58
+      new THREE.Vector3(7.6, sim.explorer.position.y + 4.8, 131.5),
+      new THREE.Vector3(-0.8, 21.6, -22.0),
+      61
     );
   } else if (shotParam === '2') {
-    // Shot 2: Driving Nomad 4x4 Rover at 84 km/h ON Helios Span Viaduct deck above turquoise Cinnabar Gorge!
-    sim.isDriving = true;
-    sim.explorer.setVisible(false);
+    // Shot 2: Sailing the Lateen Sail-Skiff (24 KTS) with billowed Sun-Emblem sail & V-wake past lit Sea-Gates toward Coral Atoll & Pharos!
+    sim.traversalMode = 'skiff';
+    sim.explorer.setVisible(true);
+    if (sim.explorer.shadowDisc) sim.explorer.shadowDisc.visible = false;
+    sim.rover.snapToGround(-38.0, 96.0, -0.5, true);
 
-    sim.rover.snapToGround(18.6, 11.5, 2.95, true);
-    sim.rover.speed = 23.4; // ~84 KM/H!
-    sim.rover.isBoosting = true;
-    sim.rover.fuel = 86;
-    sim.rover.steerAngle = -0.24;
-    sim.rover.chassisRoll = -0.12;
-    sim.rover.chassisPitch = -0.045;
-    sim.rover.chassisGroup.rotation.z = sim.rover.chassisRoll;
-    sim.rover.chassisGroup.rotation.x = sim.rover.chassisPitch;
-    for (const wp of sim.rover.wheelPivots) {
-      if (wp.isFront) wp.pivot.rotation.y = sim.rover.steerAngle;
-    }
+    sim.skiff.position.set(-70.0, 0.08, 56.5);
+    sim.skiff.yaw = -1.86;
+    sim.skiff.speed = 12.4; // 24 KTS!
+    sim.skiff.isBoosting = true;
+    sim.skiff.heelAngle = -0.18;
+    sim.skiff.sailTrim = 0.82; // Broad-reach billow revealing the Golden Sun-Emblem sail & Coral Atoll ahead!
+    sim.skiff.syncTransform(1.4);
 
-    // Seed real golden tire dust clouds trailing behind rear tires across the bridge deck
-    for (let i = 0; i < 10; i++) {
-      emitRoverTireDustAndTrails(sim.rover, 2, false);
-      for (const p of sim.rover.dustParticles) {
-        p.mesh.position.x -= Math.sin(sim.rover.yaw) * 0.95;
-        p.mesh.position.z -= Math.cos(sim.rover.yaw) * 0.95;
-        p.mesh.position.y += 0.16;
+    const fwdX = Math.sin(sim.skiff.yaw);
+    const fwdZ = Math.cos(sim.skiff.yaw);
+    sim.explorer.position.set(
+      sim.skiff.position.x - fwdX * 1.65,
+      0.86,
+      sim.skiff.position.z - fwdZ * 1.65
+    );
+    sim.explorer.yaw = sim.skiff.yaw;
+    sim.explorer.syncTransform();
+
+    for (let i = 0; i < 12; i++) {
+      emitSkiffBowWakeAndFoam(sim.skiff, 2);
+      for (const p of sim.skiff.foamPuffs) {
+        p.mesh.position.x -= fwdX * 1.1;
+        p.mesh.position.z -= fwdZ * 1.1;
       }
     }
 
-    sim.taskManager.discoveredRegions.add('HELIOS SPAN & CINNABAR GORGE');
-    sim.taskManager.completedSubsteps.add('drive_viaduct');
-    sim.taskManager.collectedCaches.add('cache_overlook');
-    sim.taskManager.collectedCaches.add('cache_cove');
-    sim.planner.setDestinationLandmark('zenith_spire', sim.rover.position);
+    setWorldShapingSeaGatesLit(sim.landmarkHandles, true);
+    sim.taskManager.calibratedRelays.add('helios_viaduct');
+    setRelayVisualCalibrated(sim.landmarkHandles, 'helios_viaduct', true);
+    sim.taskManager.earnedStamps.add('stamp_viaduct');
+    sim.taskManager.earnedStamps.add('stamp_windmill');
+    sim.taskManager.currentStageIdx = 1;
+    sim.taskManager.completedSubsteps.add('sail_strait');
+    sim.taskManager.discoveredRegions.add('CRESCENT HARBOUR VILLAGE');
+    sim.taskManager.discoveredRegions.add('SOLIS CORAL ATOLL');
+    sim.planner.setDestinationLandmark('coral_atoll', sim.skiff.position);
 
     sim.cameraCtrl.setImmediatePose(
-      new THREE.Vector3(14.6, sim.rover.position.y + 4.3, 24.2),
-      new THREE.Vector3(38.0, sim.rover.position.y + 3.2, -88.0),
-      61
+      new THREE.Vector3(-58.2, 5.4, 64.2),
+      new THREE.Vector3(-194.0, 9.4, 11.0),
+      60
     );
     sim.cameraCtrl.manualOrbitHoldTimer = 99;
   } else if (shotParam === '3') {
-    // Shot 3: Interactive Cartographic World Map & Multi-Stop Route Planner [M] alongside 3D Viaduct & Peak vista!
-    sim.isDriving = false;
+    // Shot 3: Upgraded 5-Biome [M] Cartographic Atlas (Land + Sea Lanes + Thermal Rings) & 8-Contract Gold Wax Stamp Ledger!
+    sim.traversalMode = 'foot';
     sim.explorer.setVisible(true);
     sim.explorer.snapToSurface(46.0, -114.0, true);
     sim.rover.snapToGround(50.5, -118.5, 2.35, true);
+    sim.skiff.position.set(-178.0, 0.08, 22.0);
+    sim.skiff.syncTransform(0);
 
-    sim.taskManager.calibratedRelays.add('helios_viaduct');
-    setRelayVisualCalibrated(sim.landmarkHandles, 'helios_viaduct', true);
-    sim.taskManager.currentStageIdx = 2;
-    sim.taskManager.completedSubsteps.add('drive_viaduct');
-    sim.taskManager.completedSubsteps.add('relay_helios');
+    for (const id of ['helios_viaduct', 'coral_atoll', 'pharos_lighthouse']) {
+      sim.taskManager.calibratedRelays.add(id);
+      setRelayVisualCalibrated(sim.landmarkHandles, id, true);
+    }
+    for (const st of ['stamp_viaduct', 'stamp_atoll', 'stamp_pharos', 'stamp_windmill', 'stamp_basalt']) {
+      sim.taskManager.earnedStamps.add(st);
+    }
+    sim.taskManager.currentStageIdx = 3;
     sim.taskManager.collectedCaches.add('cache_overlook');
     sim.taskManager.collectedCaches.add('cache_cove');
+    sim.taskManager.collectedCaches.add('cache_trailhead');
 
     sim.planner.activeLandmarkId = 'zenith_spire';
     sim.planner.waypoints = [
       { x: 126, z: -246, label: 'TRAILHEAD', useRoadSnap: true },
-      { x: 205, z: -285, label: 'ZENITH SPIRE', useRoadSnap: true },
+      { x: 195, z: -286, label: 'ZENITH SPIRE', useRoadSnap: true },
     ];
     sim.planner.rebuildRouteFrom(sim.explorer.position);
     sim.planner.isMapOpen = true;
 
-    // Frame Helios Viaduct, Cinnabar Gorge & Mount Solis on the uncovered right side of the 1280x800 viewport!
     sim.cameraCtrl.setImmediatePose(
       new THREE.Vector3(-48.0, 46.0, 48.0),
       new THREE.Vector3(145.0, 38.0, -165.0),
@@ -321,42 +418,69 @@ export function applyDeterministicStagePreset(sim, shotParam) {
     );
     sim.cameraCtrl.manualOrbitHoldTimer = 99;
   } else if (shotParam === '4') {
-    // Shot 4: On-Foot Alpine Summit Discovery & Landmark Relay Task Completion looking back across the entire world!
-    sim.isDriving = false;
-    sim.explorer.setVisible(true);
-    // Park Rover visibly down at Solis Upper Trailhead while Explorer stands clearly beside the Astrolabe on the stone Summit Terrace!
+    // Shot 4: Solis Wingsail Glider soaring off Mount Solis 112m Summit Sky-Ramp beside Sky Triangulation Beams over the 5-biome Archipelago!
     sim.rover.snapToGround(126.0, -246.0, 2.5, true);
-    sim.explorer.snapToSurface(199.4, -269.2, true);
-    sim.explorer.position.y += 0.78; // Stand atop the stone-and-brass summit terrace slab
-    sim.explorer.yaw = -2.35;
-    sim.explorer.syncTransform();
+    sim.skiff.position.set(-51.5, 0.08, 72.0);
+    sim.skiff.syncTransform(0);
 
-    for (const id of ['helios_viaduct', 'pharos_lighthouse', 'zenith_spire']) {
+    for (const id of ['helios_viaduct', 'coral_atoll', 'pharos_lighthouse', 'zenith_spire']) {
       sim.taskManager.calibratedRelays.add(id);
       setRelayVisualCalibrated(sim.landmarkHandles, id, true);
     }
-    for (const s of ['drive_viaduct', 'relay_helios', 'reach_pharos', 'relay_pharos', 'reach_trailhead', 'climb_summit', 'relay_zenith']) {
-      sim.taskManager.completedSubsteps.add(s);
+    for (const sub of ['relay_helios', 'relay_atoll', 'relay_zenith', 'soar_glider']) {
+      sim.taskManager.completedSubsteps.add(sub);
+    }
+    for (const st of [
+      'stamp_viaduct',
+      'stamp_atoll',
+      'stamp_pharos',
+      'stamp_zenith',
+      'stamp_glider',
+      'stamp_windmill',
+      'stamp_basalt',
+    ]) {
+      sim.taskManager.earnedStamps.add(st);
     }
     for (const cid of ['cache_overlook', 'cache_cove', 'cache_gorge_rim', 'cache_trailhead']) {
       sim.taskManager.collectedCaches.add(cid);
     }
-    sim.taskManager.currentStageIdx = 3;
+    sim.taskManager.currentStageIdx = 4;
+
+    sim.traversalMode = 'glider';
+    sim.explorer.setVisible(true);
+    sim.explorer.foldedWingsail.visible = false;
+    sim.glider.deployFrom(new THREE.Vector3(180.5, 114.6, -257.4), -0.58, 19.2);
+    sim.glider.bankAngle = 0.22;
+    sim.glider.pitchAngle = 0.14; // Gentle forward glide pitch revealing full saffron-ivory-cerulean delta wingsail!
+    sim.glider.inThermal = true;
+    sim.glider.verticalSpeed = 4.2;
+    sim.glider.syncTransform();
+    syncExplorerInGliderHarness(sim.glider, sim.explorer);
+
+    const gFwdX = Math.sin(sim.glider.yaw);
+    const gFwdZ = Math.cos(sim.glider.yaw);
+    for (let i = 0; i < 9; i++) {
+      emitWingtipWindRibbons(sim.glider);
+      for (const s of sim.glider.streamPuffs) {
+        s.mesh.position.x -= gFwdX * 1.15;
+        s.mesh.position.z -= gFwdZ * 1.15;
+        s.mesh.position.y += 0.12;
+      }
+    }
+
     sim.taskManager.triggerDiscoveryToast(
-      'ARCHIPELAGO SURVEY COMPLETE · 3/3 RELAYS',
-      'ZENITH ASTRAL SPIRE CALIBRATED (112m)',
-      'Horizon triangulation beams locked across Helios Viaduct & Pharos Beacon',
+      'WINGSAIL SKY-GLIDE · 4/4 RELAYS & 7/8 WAX STAMPS',
+      'SOARING OFF MOUNT SOLIS SKY-RAMP (115m)',
+      'Golden Canyon Thermals, Strait Sea-Gates & Sky Triangulation Active',
       0,
       99
     );
+    sim.planner.setDestinationLandmark('helios_viaduct', sim.glider.position);
 
-    sim.planner.setDestinationLandmark('helios_viaduct', sim.explorer.position);
-
-    // Elevated Summit Terrace camera angled down so stone parapet, Explorer & sleek triangulation beams frame the crystal-clear valley, Rover, Viaduct & Bay!
     sim.cameraCtrl.setImmediatePose(
-      new THREE.Vector3(203.2, 123.4, -279.6),
-      new THREE.Vector3(32.0, 11.0, -16.0),
-      58
+      new THREE.Vector3(189.2, 122.4, -266.6),
+      new THREE.Vector3(22.0, 10.0, -14.0),
+      61
     );
     sim.cameraCtrl.manualOrbitHoldTimer = 99;
   }
@@ -364,29 +488,52 @@ export function applyDeterministicStagePreset(sim, shotParam) {
 
 export function stepOpenWorldSimulation(sim, dt) {
   sim.elapsedSec += dt;
+  const thermalsIgnited = sim.taskManager.calibratedRelays.has('helios_viaduct');
 
   if (!sim.planner.isMapOpen && !sim.freezePresetMotion) {
-    if (sim.isDriving) {
+    if (sim.traversalMode === 'rover') {
       updateVehiclePhysicsAndSuspension(sim.rover, sim.hud.input, true, dt);
+      updateSailSkiffWindAndRudder(sim.skiff, sim.hud.input, false, dt, sim.elapsedSec);
+      stepGliderStreamDecayWhenStowed(sim.glider, dt);
       sim.explorer.position.copy(sim.rover.position);
-    } else {
-      updateFootLocomotionAndClimb(
+    } else if (sim.traversalMode === 'skiff') {
+      updateSailSkiffWindAndRudder(sim.skiff, sim.hud.input, true, dt, sim.elapsedSec);
+      updateVehiclePhysicsAndSuspension(sim.rover, sim.hud.input, false, dt);
+      stepGliderStreamDecayWhenStowed(sim.glider, dt);
+      // Keep Explorer standing at the stern tiller steering the Sail-Skiff!
+      const fx = Math.sin(sim.skiff.yaw);
+      const fz = Math.cos(sim.skiff.yaw);
+      sim.explorer.position.set(sim.skiff.position.x - fx * 1.65, 0.86, sim.skiff.position.z - fz * 1.65);
+      sim.explorer.yaw = sim.skiff.yaw;
+      sim.explorer.mesh.rotation.z = sim.skiff.heelAngle * 0.7;
+      sim.explorer.syncTransform();
+    } else if (sim.traversalMode === 'glider') {
+      const landed = updateWingsailLiftAndThermals(
+        sim.glider,
         sim.explorer,
         sim.hud.input,
-        sim.cameraCtrl.yaw,
-        dt,
-        sim.audio
+        thermalsIgnited,
+        dt
       );
+      if (landed) {
+        sim.traversalMode = 'foot';
+        sim.explorer.foldedWingsail.visible = true;
+      }
       updateVehiclePhysicsAndSuspension(sim.rover, sim.hud.input, false, dt);
+      updateSailSkiffWindAndRudder(sim.skiff, sim.hud.input, false, dt, sim.elapsedSec);
+    } else {
+      updateFootLocomotionAndClimb(sim.explorer, sim.hud.input, sim.cameraCtrl.yaw, dt, sim.audio);
+      updateVehiclePhysicsAndSuspension(sim.rover, sim.hud.input, false, dt);
+      updateSailSkiffWindAndRudder(sim.skiff, sim.hud.input, false, dt, sim.elapsedSec);
+      stepGliderStreamDecayWhenStowed(sim.glider, dt);
     }
     updateHorizonFramingCamera(sim.cameraCtrl, sim, dt);
   } else if (sim.freezePresetMotion) {
-    // Release preset camera freeze as soon as player presses any movement key!
     const inp = sim.hud.input;
     if (inp.forward || inp.backward || inp.left || inp.right || inp.jumpPressed) {
       sim.freezePresetMotion = false;
       sim.cameraCtrl.manualOrbitHoldTimer = 0;
-    } else {
+    } else if (sim.traversalMode === 'foot') {
       animateExplorerStrideAndPack(sim.explorer, dt, 0, false);
     }
   }
@@ -394,7 +541,7 @@ export function stepOpenWorldSimulation(sim, dt) {
   animateOceanWaves(sim.oceanMesh, sim.elapsedSec);
   animateLandmarkBeaconsAndSails(sim.landmarkHandles, sim.elapsedSec);
 
-  const activePos = sim.isDriving ? sim.rover.position : sim.explorer.position;
+  const activePos = getActiveWorldPosition(sim);
   sim.routeRefreshTimer -= dt;
   if (sim.routeRefreshTimer <= 0) {
     sim.routeRefreshTimer = 0.45;
@@ -403,12 +550,11 @@ export function stepOpenWorldSimulation(sim, dt) {
 
   updateWorldRouteChevrons(sim.planner, activePos, sim.elapsedSec);
   collectNearbySurveyCaches(sim.taskManager, activePos, sim.elapsedSec, sim.audio);
-  sim.currentRegion = evaluateDiscoveryAndRelayTasks(sim.taskManager, activePos, sim.elapsedSec);
+  sim.currentRegion = evaluateDiscoveryAndRelayTasks(sim.taskManager, sim, activePos, sim.elapsedSec);
   updateEngineGravelAndWindAudio(sim.audio, sim);
   syncHudPanelsAndWorldLabels(sim.hud, sim);
   sim.hud.consumeFrameOneShots();
 
-  // Center directional golden-hour shadow frustum on the camera's near/mid vista for crisp real shadows!
   const camDir = new THREE.Vector3();
   sim.cameraCtrl.camera.getWorldDirection(camDir);
   const shadowFocus = sim.cameraCtrl.camera.position.clone().addScaledVector(camDir, 36);
@@ -437,9 +583,7 @@ export function bootSolsticeOpenWorld() {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  // Warm golden-hour atmospheric distance mist that keeps far peaks & lighthouse richly legible!
   scene.fog = new THREE.FogExp2(0xebd8bc, 0.00024);
-
   scene.add(createSunlitSkyDome());
 
   const hemiLight = new THREE.HemisphereLight(0xcbe8ff, 0x4b5932, 0.54);
@@ -458,18 +602,18 @@ export function bootSolsticeOpenWorld() {
   sunLight.shadow.camera.bottom = -d;
   sunLight.shadow.bias = -0.00035;
   sunLight.shadow.normalBias = 0.028;
-  scene.add(sunLight);
-  scene.add(sunLight.target);
+  scene.add(sunLight, sunLight.target);
 
-  const terrainMesh = buildArchipelagoTerrainMesh(224);
-  const oceanMesh = buildStylizedOceanAndFoam(150);
+  const terrainMesh = buildArchipelagoTerrainMesh(256);
+  const oceanMesh = buildStylizedOceanAndFoam(192);
   const roadNetwork = buildRoadsTrailsAndViaduct(sampleTerrainHeight);
   const { root: landmarksRoot, animHandles: landmarkHandles } = buildHorizonLandmarksAndCaches();
-
   scene.add(terrainMesh, oceanMesh, roadNetwork, landmarksRoot);
 
   const explorer = new ExplorerOnFoot(scene);
   const rover = new NomadRoverVehicle(scene);
+  const skiff = new CrescentSailSkiff(scene);
+  const glider = new SolisWingsailGlider(scene);
   const planner = new CartographicMapAndRoutePlanner(scene);
   const taskManager = new ExpeditionTaskManager(landmarkHandles);
   const cameraCtrl = new HorizonFramingCamera(window.innerWidth / window.innerHeight);
@@ -483,71 +627,75 @@ export function bootSolsticeOpenWorld() {
     landmarkHandles,
     explorer,
     rover,
+    skiff,
+    glider,
     planner,
     taskManager,
     cameraCtrl,
     audio,
     hud: null,
-    isDriving: false,
+    traversalMode: 'foot',
     elapsedSec: 0,
     routeRefreshTimer: 0,
-    currentRegion: 'SUNCREST OVERLOOK',
+    currentRegion: 'SUNCREST COASTAL MEADOW',
     freezePresetMotion: false,
   };
 
-  // Default opening state: Suncrest Bayview Turnout overlooking Crescent Bay, Helios Viaduct & 3 Landmarks
-  explorer.snapToSurface(7.2, 121.6, true);
+  sim.taskManager.discoveredRegions.add('CRESCENT HARBOUR VILLAGE');
+  explorer.snapToSurface(6.4, 121.4, true);
   explorer.yaw = 2.42;
   explorer.syncTransform();
-  rover.snapToGround(12.2, 118.4, 2.74, true);
+  rover.snapToGround(12.0, 118.0, 2.78, true);
   planner.setDestinationLandmark('helios_viaduct', explorer.position);
   cameraCtrl.setImmediatePose(
-    new THREE.Vector3(6.8, explorer.position.y + 4.35, 130.8),
-    new THREE.Vector3(2.5, 22.8, -22.0),
-    58
+    new THREE.Vector3(7.6, explorer.position.y + 4.8, 131.5),
+    new THREE.Vector3(-0.8, 21.6, -22.0),
+    61
   );
 
   sim.hud = new InputAndHudController({
     audio,
     isMapOpen: () => sim.planner.isMapOpen,
     getPlanner: () => sim.planner,
-    getActivePosition: () => (sim.isDriving ? sim.rover.position : sim.explorer.position),
+    getActivePosition: () => getActiveWorldPosition(sim),
     onCameraOrbit: (dYaw, dPitch) => {
       sim.freezePresetMotion = false;
       sim.cameraCtrl.applyOrbitDelta(dYaw, dPitch);
     },
     onInteractPressed: () => {
       sim.freezePresetMotion = false;
-      const activePos = sim.isDriving ? sim.rover.position : sim.explorer.position;
+      const activePos = getActiveWorldPosition(sim);
       if (activateNearbyLandmarkRelay(sim.taskManager, activePos, sim.planner, sim.elapsedSec, sim.audio)) {
         return;
       }
       toggleFootAndVehicleTraversal(sim);
+    },
+    onGliderTogglePressed: () => {
+      sim.freezePresetMotion = false;
+      toggleWingsailGlider(sim);
     },
     onToggleMap: () => {
       sim.planner.isMapOpen = !sim.planner.isMapOpen;
     },
     onClearCustomRoute: () => {
       const target = sim.taskManager.getCurrentStage().targetRelayId || 'helios_viaduct';
-      const activePos = sim.isDriving ? sim.rover.position : sim.explorer.position;
-      sim.planner.setDestinationLandmark(target, activePos);
+      sim.planner.setDestinationLandmark(target, getActiveWorldPosition(sim));
     },
     onSelectLandmarkRoute: (landmarkId) => {
-      const activePos = sim.isDriving ? sim.rover.position : sim.explorer.position;
-      sim.planner.setDestinationLandmark(landmarkId, activePos);
+      sim.planner.setDestinationLandmark(landmarkId, getActiveWorldPosition(sim));
     },
     onRecoverPressed: () => {
       sim.freezePresetMotion = false;
-      if (sim.isDriving) {
-        sim.rover.snapToGround(-42.1, 243.6, 2.55);
-      } else {
-        sim.explorer.snapToSurface(-47.4, 246.2);
-      }
+      if (sim.traversalMode === 'glider') sim.glider.stow();
+      sim.traversalMode = 'foot';
+      sim.explorer.setVisible(true);
+      sim.explorer.foldedWingsail.visible = true;
+      sim.explorer.snapToSurface(6.8, 121.4, true);
+      sim.rover.snapToGround(12.2, 118.0, 2.78, true);
     },
   });
 
-  const params = new URLSearchParams(window.location.search);
-  const shotParam = params.get('shot');
+  const shotParam = new URLSearchParams(window.location.search).get('shot');
   if (shotParam) {
     applyDeterministicStagePreset(sim, shotParam);
     sim.freezePresetMotion = true;
@@ -567,7 +715,6 @@ export function bootSolsticeOpenWorld() {
     requestAnimationFrame(frame);
   };
 
-  // Run one deterministic initial render step immediately so first painted frame is 100% populated
   stepOpenWorldSimulation(sim, 0.016);
   window.__solsticeSim = sim;
   requestAnimationFrame(frame);

@@ -69,6 +69,24 @@ const CANYON_RIM_FOOT_WAYPOINTS = [
   [24, 26.8, 42],
 ];
 
+// Maritime Sail-Skiff sea lanes linking Crescent Harbour Pier -> Coral Atoll -> Pharos Cove & Gorge Channel
+const SEA_LANE_ATOLL_WAYPOINTS = [
+  [-51, 0.1, 72],
+  [-92, 0.1, 58],
+  [-138, 0.1, 42],
+  [-176, 0.1, 24],
+  [-184, 0.1, -38],
+  [-172, 0.1, -84],
+];
+
+const SEA_LANE_GORGE_WAYPOINTS = [
+  [-51, 0.1, 72],
+  [-48, 0.1, -18],
+  [26, 0.1, -30],
+  [124, 0.1, -22],
+  [178, 0.1, 68],
+];
+
 function densifyPolyline3D(rawPoints, samplesPerSegment = 14) {
   const vectors = rawPoints.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
   const curve = new THREE.CatmullRomCurve3(vectors, false, 'centripetal', 0.35);
@@ -86,6 +104,15 @@ export const PHAROS_SPUR_SAMPLES = densifyPolyline3D(PHAROS_BLUFF_SPUR_WAYPOINTS
 export const SHOAL_SPUR_SAMPLES = densifyPolyline3D(SHOAL_FORD_SPUR_WAYPOINTS, 16);
 export const ALPINE_TRAIL_SAMPLES = densifyPolyline3D(ALPINE_SUMMIT_FOOT_WAYPOINTS, 16);
 export const CANYON_TRAIL_SAMPLES = densifyPolyline3D(CANYON_RIM_FOOT_WAYPOINTS, 14);
+export const SEA_LANE_ATOLL_SAMPLES = densifyPolyline3D(SEA_LANE_ATOLL_WAYPOINTS, 12);
+export const SEA_LANE_GORGE_SAMPLES = densifyPolyline3D(SEA_LANE_GORGE_WAYPOINTS, 12);
+
+export function sampleMaritimeSeaLanes() {
+  return {
+    atoll: SEA_LANE_ATOLL_SAMPLES,
+    gorge: SEA_LANE_GORGE_SAMPLES,
+  };
+}
 
 function nearestOnSampledPolyline(samples, x, z) {
   let bestDistSq = Infinity;
