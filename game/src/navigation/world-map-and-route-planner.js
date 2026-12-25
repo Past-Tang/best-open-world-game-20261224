@@ -19,6 +19,10 @@ import {
   SURVEY_CACHE_SITES,
   getLandmarkWorldPosition,
 } from '../world/horizon-landmarks.js';
+import {
+  CLOCKWORK_SENTINEL_PATROLS,
+  CHART_SHARD_SITES,
+} from '../world/clockwork-sentinels-and-pulse.js';
 import { THERMAL_UPDRAFT_SITES } from '../entities/solis-wingsail-glider.js';
 
 export const MAP_EXTENT = 420; // Displays [-420, +420]m heart of Aurelia Sound & Crown Peak clearly!
@@ -758,7 +762,29 @@ export function drawFullCartographicWorldMap(
     ctx.restore();
   }
 
-  // Survey Cache markers
+  // Survey Cache & 24 Chart-Shard markers + 3 Clockwork Sentinel Patrol Zones!
+  for (const s of CLOCKWORK_SENTINEL_PATROLS) {
+    const p = toMapPx(s.cx, s.cz);
+    const stunned = taskManager.disruptedSentinels && taskManager.disruptedSentinels.has(s.name);
+    ctx.save();
+    ctx.strokeStyle = stunned ? 'rgba(84, 255, 240, 0.85)' : 'rgba(255, 72, 98, 0.88)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 11.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  for (const sh of CHART_SHARD_SITES) {
+    const p = toMapPx(sh.x, sh.z);
+    const got = taskManager.collectedShards && taskManager.collectedShards.has(sh.id);
+    ctx.fillStyle = got ? '#4ce08a' : '#ffe066';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   for (const cache of SURVEY_CACHE_SITES) {
     const p = toMapPx(cache.x, cache.z);
     const found = taskManager.collectedCaches.has(cache.id);

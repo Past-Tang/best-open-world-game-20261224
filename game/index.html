@@ -25,7 +25,7 @@
     <section id="expedition-task-panel" class="hud-card">
       <div class="task-header-row">
         <span id="task-stage-pill" class="hud-pill accent-gold">CONTRACT I / IV</span>
-        <span id="survey-discovery-counter" class="discovery-tally">RELAYS 0/4 · STAMPS 0/8</span>
+        <span id="survey-discovery-counter" class="discovery-tally">RELAYS 0/4 · STAMPS 0/8 · SHARDS 0/24</span>
       </div>
       <h1 id="active-task-title">Contract I: Helios Viaduct &amp; Gorge Thermals</h1>
       <p id="active-task-detail">Drive 4x4 Rover [E] onto Helios Viaduct, or sail Crescent Skiff [E] across the strait to Coral Atoll.</p>
@@ -126,12 +126,14 @@
       <span id="interaction-prompt-text">Enter Nomad 4x4 Rover (5.9 m)</span>
     </div>
 
-    <!-- Bottom-Right: Compact 4-Mode Controls & Sound Toggle -->
+    <!-- Bottom-Right: Compact 4-Mode + Pulse + Dusk Controls & Sound Toggle -->
     <footer id="controls-legend-strip" class="hud-card">
-      <span><b>WASD</b> Move/Steer</span>
+      <span><b>WASD</b> Move</span>
       <span><b>Shift</b> Boost</span>
-      <span><b>E</b> Rover/Skiff/Relay</span>
+      <span><b>E</b> Board/Relay</span>
+      <span><b>F</b> Pulse</span>
       <span><b>G</b> Glider</span>
+      <span><b>T</b> Dusk</span>
       <span><b>M</b> Atlas</span>
       <button id="audio-toggle-btn" type="button" class="audio-pill">AUDIO READY</button>
     </footer>
@@ -154,7 +156,7 @@
           <div class="map-canvas-column">
             <div class="world-map-stage">
               <canvas id="world-map-canvas" width="416" height="416"></canvas>
-              <div class="map-click-hint">Click to plot route · Shift+Click multi-stop · Cyan = Sea Lane · Gold = Glider Thermal</div>
+              <div class="map-click-hint">Click to plot route · Cyan = Sea Lane · Gold = Thermal · Crimson = Sentinel Patrol</div>
             </div>
           </div>
 

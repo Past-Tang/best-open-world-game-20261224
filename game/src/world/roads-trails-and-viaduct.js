@@ -459,7 +459,7 @@ function createPavedHighwayTexture() {
   return tex;
 }
 
-function buildHeliosViaductMesh(sampleTerrainHeight) {
+function buildHeliosViaductMesh(sampleTerrainHeight, beaconGoldMat) {
   const group = new THREE.Group();
   group.name = 'HeliosSpanViaduct';
 
@@ -482,12 +482,6 @@ function buildHeliosViaductMesh(sampleTerrainHeight) {
     color: 0x2b3948,
     roughness: 0.45,
     metalness: 0.55,
-  });
-  const beaconGoldMat = new THREE.MeshStandardMaterial({
-    color: 0xffc95c,
-    emissive: 0xff9d2e,
-    emissiveIntensity: 0.65,
-    roughness: 0.3,
   });
 
   // Curved viaduct deck segments with stone parapets and glowing edge lanterns
@@ -806,9 +800,20 @@ export function buildRoadsTrailsAndViaduct(sampleTerrainHeight) {
     networkGroup.add(cap);
   }
 
-  // Roadside wooden delineator posts with amber reflectors along the main ochre highway!
+  const beaconGoldMat = new THREE.MeshStandardMaterial({
+    color: 0xffe082,
+    emissive: 0xff9d2e,
+    emissiveIntensity: 0.85,
+    roughness: 0.26,
+  });
+
+  // Roadside wooden delineator posts with Leyline amber reflectors + lush wildflower tufts & mile-markers!
   const roadsidePosts = [];
-  for (let i = 2; i < HIGHWAY_MAIN_SAMPLES.length - 2; i += 4) {
+  const flowerGoldPts = [];
+  const flowerCoralPts = [];
+  const grassTuftPts = [];
+
+  for (let i = 2; i < HIGHWAY_MAIN_SAMPLES.length - 2; i += 2) {
     const cur = HIGHWAY_MAIN_SAMPLES[i];
     if (skipViaduct(cur)) continue;
     const prev = HIGHWAY_MAIN_SAMPLES[i - 1];
@@ -820,17 +825,37 @@ export function buildRoadsTrailsAndViaduct(sampleTerrainHeight) {
     tz /= len;
     const nx = -tz;
     const nz = tx;
+
+    if (i % 4 === 2) {
+      for (const side of [-1, 1]) {
+        const px = cur.x + nx * side * 6.0;
+        const pz = cur.z + nz * side * 6.0;
+        roadsidePosts.push({ x: px, y: sampleTerrainHeight(px, pz), z: pz });
+      }
+    }
+
+    // Lush roadside grass tufts & marigold/poppy wildflowers framing the highway shoulders
     for (const side of [-1, 1]) {
-      const px = cur.x + nx * side * 6.0;
-      const pz = cur.z + nz * side * 6.0;
-      roadsidePosts.push({ x: px, y: sampleTerrainHeight(px, pz), z: pz });
+      const off = 6.9 + Math.abs(Math.sin(i * 3.7 + side)) * 3.6;
+      const fx = cur.x + nx * side * off + tx * Math.cos(i * 2.3) * 1.4;
+      const fz = cur.z + nz * side * off + tz * Math.sin(i * 2.3) * 1.4;
+      const fy = sampleTerrainHeight(fx, fz);
+      if (fy > 1.8 && fy < 66) {
+        grassTuftPts.push({ x: fx, y: fy, z: fz, s: 0.75 + (i % 3) * 0.25 });
+        if ((i + (side > 0 ? 1 : 0)) % 2 === 0) {
+          flowerGoldPts.push({ x: fx + 0.25, y: fy, z: fz - 0.2 });
+        } else {
+          flowerCoralPts.push({ x: fx - 0.22, y: fy, z: fz + 0.22 });
+        }
+      }
     }
   }
+
   const hPostMat = new THREE.MeshStandardMaterial({ color: 0x744524, roughness: 0.82 });
   const hReflMat = new THREE.MeshStandardMaterial({
-    color: 0xffcf60,
-    emissive: 0xe68d1c,
-    emissiveIntensity: 0.6,
+    color: 0xffd56b,
+    emissive: 0xf0941d,
+    emissiveIntensity: 0.75,
   });
   const postInst = new THREE.InstancedMesh(
     new THREE.BoxGeometry(0.24, 1.15, 0.24),
@@ -838,24 +863,85 @@ export function buildRoadsTrailsAndViaduct(sampleTerrainHeight) {
     roadsidePosts.length
   );
   const reflInst = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.28, 0.18, 0.28),
+    new THREE.BoxGeometry(0.29, 0.2, 0.29),
     hReflMat,
     roadsidePosts.length
   );
   postInst.castShadow = true;
   const dObj = new THREE.Object3D();
   roadsidePosts.forEach((p, idx) => {
+    dObj.rotation.set(0, 0, 0);
+    dObj.scale.set(1, 1, 1);
     dObj.position.set(p.x, p.y + 0.55, p.z);
     dObj.updateMatrix();
     postInst.setMatrixAt(idx, dObj.matrix);
-    dObj.position.set(p.x, p.y + 1.05, p.z);
+    dObj.position.set(p.x, p.y + 1.06, p.z);
     dObj.updateMatrix();
     reflInst.setMatrixAt(idx, dObj.matrix);
   });
   networkGroup.add(postInst, reflInst);
 
+  // Instanced lush multi-blade roadside grass clusters, golden/coral wildflowers & stone lantern mile-markers
+  if (grassTuftPts.length > 0) {
+    const grassInst = new THREE.InstancedMesh(
+      new THREE.DodecahedronGeometry(0.42, 0),
+      new THREE.MeshStandardMaterial({ color: 0x3b8c32, roughness: 0.86 }),
+      grassTuftPts.length
+    );
+    grassTuftPts.forEach((g, idx) => {
+      dObj.position.set(g.x, g.y + 0.18, g.z);
+      dObj.rotation.set(0.15, idx * 1.1, -0.1);
+      dObj.scale.set(g.s * 1.35, g.s * 0.65, g.s * 1.25);
+      dObj.updateMatrix();
+      grassInst.setMatrixAt(idx, dObj.matrix);
+    });
+    networkGroup.add(grassInst);
+  }
+  if (flowerGoldPts.length > 0) {
+    const goldFlowerInst = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.18, 6, 5),
+      new THREE.MeshStandardMaterial({ color: 0xffcf38, emissive: 0x704800, emissiveIntensity: 0.22, roughness: 0.55 }),
+      flowerGoldPts.length
+    );
+    flowerGoldPts.forEach((f, idx) => {
+      dObj.position.set(f.x, f.y + 0.36, f.z);
+      dObj.scale.set(1.2, 0.72, 1.2);
+      dObj.updateMatrix();
+      goldFlowerInst.setMatrixAt(idx, dObj.matrix);
+    });
+    networkGroup.add(goldFlowerInst);
+  }
+  if (flowerCoralPts.length > 0) {
+    const coralFlowerInst = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.17, 6, 5),
+      new THREE.MeshStandardMaterial({ color: 0xf46042, emissive: 0x59180c, emissiveIntensity: 0.2, roughness: 0.55 }),
+      flowerCoralPts.length
+    );
+    flowerCoralPts.forEach((f, idx) => {
+      dObj.position.set(f.x, f.y + 0.35, f.z);
+      dObj.scale.set(1.2, 0.72, 1.2);
+      dObj.updateMatrix();
+      coralFlowerInst.setMatrixAt(idx, dObj.matrix);
+    });
+    networkGroup.add(coralFlowerInst);
+  }
+
   // Helios Span Viaduct across Cinnabar Gorge
-  networkGroup.add(buildHeliosViaductMesh(sampleTerrainHeight));
+  networkGroup.add(buildHeliosViaductMesh(sampleTerrainHeight, beaconGoldMat));
+
+  networkGroup.userData.duskMaterials = {
+    viaductLampMat: beaconGoldMat,
+    highwayReflectorMat: hReflMat,
+    trailCapMat: capMat,
+  };
 
   return networkGroup;
+}
+
+export function setRoadNetworkDuskGlow(roadNetwork, duskBlend) {
+  const mats = roadNetwork?.userData?.duskMaterials;
+  if (!mats) return;
+  mats.viaductLampMat.emissiveIntensity = 0.75 + duskBlend * 1.95;
+  mats.highwayReflectorMat.emissiveIntensity = 0.65 + duskBlend * 1.85;
+  mats.trailCapMat.emissiveIntensity = 0.45 + duskBlend * 1.45;
 }

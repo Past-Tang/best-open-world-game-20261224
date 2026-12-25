@@ -195,7 +195,32 @@ export class NomadRoverVehicle {
     sideAwning.position.set(-0.96, 1.66, -0.35);
     this.chassisGroup.add(radarDish, jerryCan, sideAwning);
 
-    // Front bullbar, twin glowing headlights & warm volumetric headlight beams
+    // Stylized External Tubular Steel Roll-Cage & Twin Roof Spotlight Pods!
+    for (const sx of [-0.97, 0.97]) {
+      const aPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.92, 7), trimSlateMat);
+      aPillar.position.set(sx, 1.24, 0.82);
+      aPillar.rotation.x = -0.22;
+      const cPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.86, 7), trimSlateMat);
+      cPillar.position.set(sx, 1.24, -1.46);
+      const topBar = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 2.35, 7), trimSlateMat);
+      topBar.rotation.x = Math.PI / 2;
+      topBar.position.set(sx, 1.64, -0.34);
+      const rockSlider = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.95, 7), trimSlateMat);
+      rockSlider.rotation.x = Math.PI / 2;
+      rockSlider.position.set(sx * 1.12, 0.22, 0.02);
+      this.chassisGroup.add(aPillar, cPillar, topBar, rockSlider);
+    }
+    const roofLightBar = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.09, 0.14), trimSlateMat);
+    roofLightBar.position.set(0, 1.68, 0.78);
+    this.chassisGroup.add(roofLightBar);
+    for (const lx of [-0.52, -0.18, 0.18, 0.52]) {
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.14, 10), headlightMat);
+      pod.rotation.x = Math.PI / 2;
+      pod.position.set(lx, 1.75, 0.84);
+      this.chassisGroup.add(pod);
+    }
+
+    // Front bullbar, twin glowing headlights & warm volumetric headlight beams (brighten dynamically at dusk!)
     const bullbar = new THREE.Mesh(new THREE.BoxGeometry(2.22, 0.42, 0.28), trimSlateMat);
     bullbar.position.set(0, 0.38, 2.2);
     bullbar.castShadow = true;
@@ -208,6 +233,8 @@ export class NomadRoverVehicle {
       depthWrite: false,
       side: THREE.DoubleSide,
     });
+    this.headlightBeamMat = beamConeMat;
+    this.headlightMat = headlightMat;
 
     for (const side of [-0.72, 0.72]) {
       const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.12, 12), headlightMat);

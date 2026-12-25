@@ -17,7 +17,7 @@ export const EXPEDITION_CONTRACTS = [
   { id: 'stamp_glider', code: 'V', name: 'Thermal Sky-Glider', mode: 'GLIDER [G]', effect: 'Charts Aerial Updrafts' },
   { id: 'stamp_basalt', code: 'VI', name: 'Basalt Shoal Ford', mode: '4X4 FORD', effect: 'Charts Eastern Ruins' },
   { id: 'stamp_windmill', code: 'VII', name: 'Windmill Wheat Ridge', mode: 'ROVER / FOOT', effect: 'Charts Golden Terrace' },
-  { id: 'stamp_caches', code: 'VIII', name: 'Cartographer Relics', mode: 'ALL MODES', effect: '4+ Survey Caches Logged' },
+  { id: 'stamp_caches', code: 'VIII', name: '24 Chart-Shards & Wardens', mode: 'PULSE [F]', effect: 'Disrupts Sentinels & Shards' },
 ];
 
 export const EXPEDITION_TASK_STAGES = [
@@ -37,9 +37,9 @@ export const EXPEDITION_TASK_STAGES = [
     targetRelayId: 'coral_atoll',
     title: 'Contract II: Sail Crescent Strait to Coral Atoll',
     detail:
-      'Helm the Lateen Sail-Skiff [E] from Harbour Pier across Turquoise Strait to ignite the 4 Sea-Gate Pillars.',
+      'Helm the Lateen Sail-Skiff [E] across Turquoise Strait, fire Survey Pulse [F] to stun the Reef-Warden & light 4 Sea-Gates.',
     steps: [
-      { id: 'sail_strait', label: 'Sail Lateen Skiff across Turquoise Strait (24 KTS)' },
+      { id: 'sail_strait', label: 'Sail Skiff & fire Survey Pulse [F] past Strait Warden' },
       { id: 'relay_atoll', label: 'Calibrate Coral Atoll Sanctuary Relay [E]' },
     ],
   },
@@ -73,6 +73,8 @@ export class ExpeditionTaskManager {
     this.animHandles = landmarkAnimHandles;
     this.calibratedRelays = new Set();
     this.collectedCaches = new Set();
+    this.collectedShards = new Set();
+    this.disruptedSentinels = new Set();
     this.earnedStamps = new Set();
     this.discoveredRegions = new Set(['SUNCREST COASTAL MEADOW']);
     this.completedSubsteps = new Set();
@@ -254,6 +256,9 @@ export function evaluateDiscoveryAndRelayTasks(taskManager, sim, activePos, nowS
   }
   if (Math.hypot(activePos.x + 236, activePos.z - 196) < 28) {
     taskManager.awardStamp('stamp_windmill', nowSec, true);
+  }
+  if (taskManager.collectedShards.size >= 12 || (taskManager.disruptedSentinels.size >= 1 && taskManager.collectedCaches.size >= 3)) {
+    taskManager.awardStamp('stamp_caches', nowSec, true);
   }
 
   return region;

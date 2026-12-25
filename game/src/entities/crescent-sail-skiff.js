@@ -117,8 +117,38 @@ export class CrescentSailSkiff {
     bowsprit.rotation.x = Math.PI / 2 - 0.18;
     bowsprit.position.set(0, 0.96, 4.9);
 
-    const bowLantern = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), lanternMat);
-    bowLantern.position.set(0, 1.24, 5.9);
+    const bowLantern = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), lanternMat);
+    bowLantern.position.set(0, 1.26, 5.9);
+
+    // Carved Golden Sun-Scroll Prow Figurehead & Masthead Lantern
+    const brassProwMat = new THREE.MeshStandardMaterial({
+      color: 0xffc84a,
+      roughness: 0.28,
+      metalness: 0.68,
+    });
+    const prowCrest = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.08, 8, 16, Math.PI * 1.35), brassProwMat);
+    prowCrest.rotation.y = Math.PI / 2;
+    prowCrest.position.set(0, 0.94, 4.65);
+
+    const mastLantern = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), lanternMat);
+    mastLantern.position.set(0, 9.15, 0.55);
+
+    // Taut Rope Rigging Stays & Shrouds connecting Masthead to Bowsprit & Gunwales!
+    const ropeMat = new THREE.MeshBasicMaterial({ color: 0xe8d5b0 });
+    const addRiggingLine = (ax, ay, az, bx, by, bz) => {
+      const pA = new THREE.Vector3(ax, ay, az);
+      const pB = new THREE.Vector3(bx, by, bz);
+      const dir = new THREE.Vector3().subVectors(pB, pA);
+      const line = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, dir.length(), 5), ropeMat);
+      line.position.copy(pA).addScaledVector(dir, 0.5);
+      line.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      this.hullPivot.add(line);
+    };
+    addRiggingLine(0, 8.95, 0.55, 0, 1.18, 5.65); // Forestay to bowsprit
+    addRiggingLine(0, 8.95, 0.55, -1.18, 0.92, 0.2); // Port shroud
+    addRiggingLine(0, 8.95, 0.55, 1.18, 0.92, 0.2); // Starboard shroud
+    addRiggingLine(0, 8.95, 0.55, 0, 0.95, -2.7); // Backstay
+    this.hullPivot.add(prowCrest, mastLantern);
 
     for (const tz of [-1.4, 0.4, 1.8]) {
       const bench = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.12, 0.42), sparWoodMat);
@@ -191,11 +221,16 @@ export class CrescentSailSkiff {
     });
     this.wakeMat = wakeMat;
     for (const side of [-1, 1]) {
-      const arm = new THREE.Mesh(new THREE.PlaneGeometry(0.65, 11.5), wakeMat);
+      const arm = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 12.2), wakeMat);
       arm.rotation.x = -Math.PI / 2;
       arm.rotation.z = side * 0.27;
-      arm.position.set(side * 2.1, 0, -3.4);
-      this.wakeGroup.add(arm);
+      arm.position.set(side * 2.15, 0, -3.4);
+      // Sculpted curling white bow-splash crest on port & starboard prow!
+      const bowCrest = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.4, 5), wakeMat);
+      bowCrest.rotation.x = -Math.PI * 0.42;
+      bowCrest.rotation.z = -side * 0.48;
+      bowCrest.position.set(side * 1.38, 0.28, 3.1);
+      this.wakeGroup.add(arm, bowCrest);
     }
     root.add(this.wakeGroup);
 

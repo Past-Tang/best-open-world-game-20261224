@@ -101,27 +101,73 @@ export class ExplorerOnFoot {
 
     bodyPivot.add(this.leftLeg, this.rightLeg);
 
-    // Torso Parka & Expedition Collar
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.78, 10), jacketMat);
-    torso.position.y = 1.24;
+    // Sculpted Stylized Explorer Tunic, Cross-Body Sash, Wide Sun-Brim Hat & Fluttering Golden Cape!
+    const tunicSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.42, 0.46, 14), jacketMat);
+    tunicSkirt.position.y = 0.96;
+    tunicSkirt.castShadow = true;
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.26, 0.56, 14), jacketMat);
+    torso.position.y = 1.38;
     torso.castShadow = true;
-    bodyPivot.add(torso);
+    const sashBelt = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.31, 0.11, 14), bootMat);
+    sashBelt.position.y = 1.14;
+    const beltBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.08), goldTrimMat);
+    beltBuckle.position.set(0, 1.14, 0.29);
+    bodyPivot.add(tunicSkirt, torso, sashBelt, beltBuckle);
 
-    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.08, 8, 16), goldTrimMat);
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.085, 10, 18), goldTrimMat);
     scarf.rotation.x = Math.PI / 2;
-    scarf.position.y = 1.61;
+    scarf.position.y = 1.63;
     bodyPivot.add(scarf);
 
-    // Head & Expedition Sun-Brim Hat
+    // Animated Fluttering Saffron-Gold Survey Cape streaming behind the shoulders!
+    const capeGeo = new THREE.PlaneGeometry(0.68, 0.96, 5, 7);
+    capeGeo.translate(0, -0.48, 0);
+    const capeMat = new THREE.MeshStandardMaterial({
+      color: 0xf6a628,
+      emissive: 0x6e3908,
+      emissiveIntensity: 0.18,
+      roughness: 0.52,
+      side: THREE.DoubleSide,
+    });
+    this.capeGeo = capeGeo;
+    this.capeBasePos = Float32Array.from(capeGeo.attributes.position.array);
+    this.surveyCape = new THREE.Mesh(capeGeo, capeMat);
+    this.surveyCape.position.set(0, 1.59, -0.22);
+    this.surveyCape.rotation.x = 0.24;
+    this.surveyCape.castShadow = true;
+    bodyPivot.add(this.surveyCape);
+
+    // Warm Glowing Brass Belt Lantern on Left Hip
+    const lanternMat = new THREE.MeshStandardMaterial({
+      color: 0xfff3b8,
+      emissive: 0xffad32,
+      emissiveIntensity: 1.45,
+      roughness: 0.2,
+    });
+    const hipLantern = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.2, 8), lanternMat);
+    hipLantern.position.set(-0.34, 1.05, 0.08);
+    this.hipLanternMat = lanternMat;
+    bodyPivot.add(hipLantern);
+
+    // Head & Sculpted Wide Sun-Brim Cartographer Hat with Crimson Ribbon & Feather Pin
     const headGroup = new THREE.Group();
-    headGroup.position.y = 1.84;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 10), skinMat);
+    headGroup.position.y = 1.85;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.235, 14, 12), skinMat);
     head.castShadow = true;
-    const hatCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.25, 0.18, 12), pantsMat);
-    hatCrown.position.y = 0.14;
-    const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.04, 14), goldTrimMat);
+    const hatCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.26, 0.22, 14), pantsMat);
+    hatCrown.position.y = 0.16;
+    const hatRibbon = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.255, 0.265, 0.06, 14),
+      new THREE.MeshStandardMaterial({ color: 0xd9482e, roughness: 0.5 })
+    );
+    hatRibbon.position.y = 0.095;
+    const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.48, 0.035, 18), goldTrimMat);
     hatBrim.position.y = 0.07;
-    headGroup.add(head, hatCrown, hatBrim);
+    hatBrim.rotation.x = -0.06;
+    const featherPin = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.28, 5), cyanTipMat);
+    featherPin.position.set(0.22, 0.24, -0.06);
+    featherPin.rotation.z = -0.35;
+    headGroup.add(head, hatCrown, hatRibbon, hatBrim, featherPin);
     bodyPivot.add(headGroup);
 
     // Articulated Arms
@@ -141,34 +187,61 @@ export class ExplorerOnFoot {
 
     bodyPivot.add(this.leftArm, this.rightArm);
 
-    // Cartographer Field Backpack + Rolled Map Cylinder + Glowing Telemetry Whip Antenna
+    // Cartographer Field Backpack + Rolled Map Cylinder + Glowing Astrolabe Survey Staff
     const packGroup = new THREE.Group();
-    packGroup.position.set(0, 1.32, -0.31);
-    const mainPack = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.62, 0.3), packMat);
+    packGroup.position.set(0, 1.35, -0.26);
+    const mainPack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.54, 0.24), packMat);
     mainPack.castShadow = true;
-    const mapRoll = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.6, 10), goldTrimMat);
+    const mapRoll = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.58, 10), goldTrimMat);
     mapRoll.rotation.z = Math.PI / 2;
-    mapRoll.position.set(0, 0.36, 0);
+    mapRoll.position.set(0, 0.33, 0);
 
-    const antennaWhip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.65, 6), pantsMat);
-    antennaWhip.position.set(0.18, 0.58, -0.04);
-    const antennaBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), cyanTipMat);
-    antennaBeacon.position.set(0.18, 0.93, -0.04);
+    const antennaWhip = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 0.72, 6), pantsMat);
+    antennaWhip.position.set(-0.22, 0.58, -0.02);
+    const staffRing = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.022, 8, 16), goldTrimMat);
+    staffRing.position.set(-0.22, 0.96, -0.02);
+    const antennaBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), cyanTipMat);
+    antennaBeacon.position.set(-0.22, 0.96, -0.02);
     this.antennaBeacon = antennaBeacon;
 
     // Folded saffron-gold Wingsail Glider tubes strapped diagonally across backpack
     this.foldedWingsail = new THREE.Group();
     for (const side of [-1, 1]) {
-      const wingTube = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.05, 7), goldTrimMat);
-      wingTube.position.set(side * 0.22, 0.08, -0.17);
+      const wingTube = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 1.02, 7), goldTrimMat);
+      wingTube.position.set(side * 0.21, 0.08, -0.14);
       wingTube.rotation.z = side * 0.24;
       this.foldedWingsail.add(wingTube);
     }
 
-    packGroup.add(mainPack, mapRoll, antennaWhip, antennaBeacon, this.foldedWingsail);
+    packGroup.add(mainPack, mapRoll, antennaWhip, staffRing, antennaBeacon, this.foldedWingsail);
     bodyPivot.add(packGroup);
 
+    this.capePhase = 1.15;
+    this.updateCapeWave(0, 2.2);
+
     return root;
+  }
+
+  updateCapeWave(dt, planarSpeed = 0) {
+    if (!this.capeGeo || !this.surveyCape) return;
+    this.capePhase += dt * (3.6 + planarSpeed * 0.85);
+    const pos = this.capeGeo.attributes.position;
+    const base = this.capeBasePos;
+    const billow = 0.22 + Math.min(0.48, planarSpeed * 0.055);
+    this.surveyCape.rotation.x = billow;
+
+    for (let i = 0; i < pos.count; i++) {
+      const bx = base[i * 3];
+      const by = base[i * 3 + 1]; // 0 at shoulders -> -0.96 at hem
+      const drop = Math.min(1, -by / 0.96);
+      const waveZ =
+        Math.sin(this.capePhase - drop * 3.4 + bx * 2.2) * (0.05 + drop * (0.11 + planarSpeed * 0.012)) -
+        drop * drop * 0.14;
+      const swayX = Math.cos(this.capePhase * 0.7 - drop * 2.1) * drop * 0.045;
+      pos.setXYZ(i, bx + swayX, by, waveZ);
+    }
+    pos.needsUpdate = true;
+    this.capeGeo.computeVertexNormals();
   }
 
   snapToSurface(x, z, preferBridge = true) {
@@ -228,6 +301,8 @@ export function animateExplorerStrideAndPack(explorer, dt, planarSpeed, isSprint
     explorer.bodyPivot.position.y *= 0.85;
     explorer.bodyPivot.rotation.x *= 0.85;
   }
+
+  explorer.updateCapeWave(dt, planarSpeed);
 
   // Update footstep dust particles
   for (let i = explorer.dustPuffs.length - 1; i >= 0; i--) {

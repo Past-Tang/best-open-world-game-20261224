@@ -216,3 +216,34 @@ export function playRelayCalibrationHarmonic(audio) {
 ProceduralOpenWorldAudio.prototype.playRelayCalibrationHarmonic = function triggerHarmonic() {
   playRelayCalibrationHarmonic(this);
 };
+
+ProceduralOpenWorldAudio.prototype.playSurveyPulseResonance = function playSurveyPulseResonance() {
+  if (!this.started || !this.ctx || this.muted) return;
+  const now = this.ctx.currentTime;
+  // Expanding astrolabe frequency sweep + crystalline triad
+  const sweep = this.ctx.createOscillator();
+  const sg = this.ctx.createGain();
+  sweep.type = 'sine';
+  sweep.frequency.setValueAtTime(196, now);
+  sweep.frequency.exponentialRampToValueAtTime(784, now + 0.42);
+  sg.gain.setValueAtTime(0.18, now);
+  sg.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+  sweep.connect(sg);
+  sg.connect(this.masterGain);
+  sweep.start(now);
+  sweep.stop(now + 0.5);
+
+  for (const [idx, freq] of [587.33, 880.0, 1174.66].entries()) {
+    const t = now + 0.06 + idx * 0.05;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+    osc.connect(g);
+    g.connect(this.masterGain);
+    osc.start(t);
+    osc.stop(t + 0.58);
+  }
+};

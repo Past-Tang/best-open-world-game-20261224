@@ -121,7 +121,13 @@ export class InputAndHudController {
 
       if (!e.repeat) {
         if (code === 'KeyE') this.callbacks.onInteractPressed();
+        if (code === 'KeyF' && this.callbacks.onSurveyPulsePressed) {
+          this.callbacks.onSurveyPulsePressed();
+        }
         if (code === 'KeyG') this.callbacks.onGliderTogglePressed();
+        if (code === 'KeyT' && this.callbacks.onToggleTimeOfDay) {
+          this.callbacks.onToggleTimeOfDay();
+        }
         if (code === 'KeyM' || (code === 'Escape' && this.callbacks.isMapOpen())) {
           this.callbacks.onToggleMap();
         }
@@ -382,7 +388,7 @@ export function syncHudPanelsAndWorldLabels(hud, sim) {
     taskManager.calibratedRelays.size >= 4
       ? 'ALL 4 RELAYS ONLINE'
       : `CONTRACT ${roman[stage.stageIndex - 1] || 'I'} / IV`;
-  hud.dom.discoveryCounter.textContent = `RELAYS ${taskManager.calibratedRelays.size}/4 · STAMPS ${taskManager.earnedStamps.size}/8`;
+  hud.dom.discoveryCounter.textContent = `RELAYS ${taskManager.calibratedRelays.size}/4 · STAMPS ${taskManager.earnedStamps.size}/8 · SHARDS ${taskManager.collectedShards.size}/24`;
   hud.dom.taskTitle.textContent = stage.title;
   hud.dom.taskDetail.textContent = stage.detail;
   hud.dom.taskChecklist.innerHTML = stage.steps
@@ -403,7 +409,8 @@ export function syncHudPanelsAndWorldLabels(hud, sim) {
   hud.dom.regionName.textContent = currentRegion;
   const activeSlope = traversalMode === 'rover' ? rover.currentSlopeDeg : explorer.currentSlopeDeg;
   const biome = classifySurfaceBiome(activePos.x, activePos.z, activePos.y, activeSlope);
-  hud.dom.biomeBadge.textContent = `${biome.label} · ${Math.max(0, Math.round(activePos.y))}m ASL`;
+  const todTag = sim.duskBlend > 0.52 ? 'LANTERN DUSK' : sim.duskBlend > 0.25 ? 'AMBER SUNSET' : 'GOLDEN HOUR';
+  hud.dom.biomeBadge.textContent = `${biome.label} · ${Math.max(0, Math.round(activePos.y))}m · ${todTag}`;
 
   // 3. 4-Mode Switcher Pills & Mode-Specific Telemetry
   for (const chip of hud.dom.modeSwitcher.children) {
@@ -477,6 +484,15 @@ export function syncHudPanelsAndWorldLabels(hud, sim) {
   const nearSkyRamp =
     Math.hypot(activePos.x - 189, activePos.z + 266) < 16 ||
     Math.hypot(activePos.x - 48, activePos.z - 58) < 14;
+  let nearActiveWarden = null;
+  if (sim.pulseSystem) {
+    for (const s of sim.pulseSystem.sentinels) {
+      if (s.stunTimer <= 0) {
+        const wd = Math.hypot(activePos.x - s.position.x, activePos.z - s.position.z);
+        if (wd < 28) nearActiveWarden = { name: s.def.name, dist: wd };
+      }
+    }
+  }
 
   if (planner.isMapOpen) {
     hud.dom.promptBox.classList.add('hidden');
@@ -484,6 +500,10 @@ export function syncHudPanelsAndWorldLabels(hud, sim) {
     hud.dom.promptBox.classList.remove('hidden');
     hud.dom.promptKeycap.textContent = 'E';
     hud.dom.promptText.textContent = `Calibrate ${nearRelay.landmark.name} (${nearRelay.distance.toFixed(1)} m)`;
+  } else if (nearActiveWarden) {
+    hud.dom.promptBox.classList.remove('hidden');
+    hud.dom.promptKeycap.textContent = 'F';
+    hud.dom.promptText.textContent = `Survey Pulse to Stun ${nearActiveWarden.name} (${nearActiveWarden.dist.toFixed(0)} m)`;
   } else if (traversalMode === 'foot' && roverDist <= 6.8) {
     hud.dom.promptBox.classList.remove('hidden');
     hud.dom.promptKeycap.textContent = 'E';
@@ -541,7 +561,7 @@ export function syncHudPanelsAndWorldLabels(hud, sim) {
       <div class="summary-box"><span>PLOTTED ROUTE</span><strong>${metrics.totalDistance} m (${planner.waypoints.length} stop${planner.waypoints.length === 1 ? '' : 's'})</strong></div>
       <div class="summary-box ${metrics.maxSlopeDeg > 28 ? 'warn' : ''}"><span>BEST TRAVERSAL</span><strong>${metrics.recommendedMode}</strong></div>
       <div class="summary-box"><span>ELEVATION DELTA</span><strong>${sign}${metrics.elevationDelta} m</strong></div>
-      <div class="summary-box"><span>WORLD PROGRESS</span><strong>${taskManager.calibratedRelays.size}/4 Relays · ${taskManager.earnedStamps.size}/8 Stamps</strong></div>
+      <div class="summary-box"><span>WORLD PROGRESS</span><strong>${taskManager.calibratedRelays.size}/4 Relays · ${taskManager.earnedStamps.size}/8 Stamps · ${taskManager.collectedShards.size}/24 Shards</strong></div>
     `;
     hud.dom.stampsGrid.innerHTML = EXPEDITION_CONTRACTS.map((c) => {
       const earned = taskManager.earnedStamps.has(c.id);
