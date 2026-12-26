@@ -71,16 +71,16 @@ const CANYON_RIM_FOOT_WAYPOINTS = [
 
 // Maritime Sail-Skiff sea lanes linking Crescent Harbour Pier -> Coral Atoll -> Pharos Cove & Gorge Channel
 const SEA_LANE_ATOLL_WAYPOINTS = [
-  [-51, 0.1, 72],
-  [-92, 0.1, 58],
-  [-138, 0.1, 42],
+  [-58, 0.1, 47],
+  [-96, 0.1, 48],
+  [-138, 0.1, 39],
   [-176, 0.1, 24],
   [-184, 0.1, -38],
   [-172, 0.1, -84],
 ];
 
 const SEA_LANE_GORGE_WAYPOINTS = [
-  [-51, 0.1, 72],
+  [-58, 0.1, 47],
   [-48, 0.1, -18],
   [26, 0.1, -30],
   [124, 0.1, -22],
@@ -807,15 +807,18 @@ export function buildRoadsTrailsAndViaduct(sampleTerrainHeight) {
     roughness: 0.26,
   });
 
-  // Roadside wooden delineator posts with Leyline amber reflectors + lush wildflower tufts & mile-markers!
+  // Roadside wooden delineator posts, White-and-Oak Coastal Cliff Guardrails & Emerald Meadow Shrubs!
   const roadsidePosts = [];
-  const flowerGoldPts = [];
-  const flowerCoralPts = [];
-  const grassTuftPts = [];
+  const shrubPts = [];
+  const guardrailSegments = [];
+  let prevLeftRailPt = null;
 
   for (let i = 2; i < HIGHWAY_MAIN_SAMPLES.length - 2; i += 2) {
     const cur = HIGHWAY_MAIN_SAMPLES[i];
-    if (skipViaduct(cur)) continue;
+    if (skipViaduct(cur)) {
+      prevLeftRailPt = null;
+      continue;
+    }
     const prev = HIGHWAY_MAIN_SAMPLES[i - 1];
     const next = HIGHWAY_MAIN_SAMPLES[i + 1];
     let tx = next.x - prev.x;
@@ -826,44 +829,69 @@ export function buildRoadsTrailsAndViaduct(sampleTerrainHeight) {
     const nx = -tz;
     const nz = tx;
 
+    // Scenic bay-facing cliffside guardrail along the Crescent Harbour overlook curve (z = 36..142)
+    const onHarbourOverlook = cur.z > 35 && cur.z < 144 && cur.x > -8 && cur.x < 24;
+    if (onHarbourOverlook) {
+      const gx = cur.x - nx * 5.85;
+      const gz = cur.z - nz * 5.85;
+      const gy = sampleTerrainHeight(gx, gz);
+      const curPt = new THREE.Vector3(gx, gy + 0.72, gz);
+      roadsidePosts.push({ x: gx, y: gy, z: gz });
+      if (prevLeftRailPt && curPt.distanceTo(prevLeftRailPt) < 18) {
+        guardrailSegments.push([prevLeftRailPt, curPt]);
+      }
+      prevLeftRailPt = curPt;
+    } else {
+      prevLeftRailPt = null;
+    }
+
     if (i % 4 === 2) {
       for (const side of [-1, 1]) {
+        if (side === -1 && onHarbourOverlook) continue;
         const px = cur.x + nx * side * 6.0;
         const pz = cur.z + nz * side * 6.0;
         roadsidePosts.push({ x: px, y: sampleTerrainHeight(px, pz), z: pz });
       }
     }
 
-    // Lush roadside grass tufts & marigold/poppy wildflowers framing the highway shoulders
-    for (const side of [-1, 1]) {
-      const off = 6.9 + Math.abs(Math.sin(i * 3.7 + side)) * 3.6;
-      const fx = cur.x + nx * side * off + tx * Math.cos(i * 2.3) * 1.4;
-      const fz = cur.z + nz * side * off + tz * Math.sin(i * 2.3) * 1.4;
-      const fy = sampleTerrainHeight(fx, fz);
-      if (fy > 1.8 && fy < 66) {
-        grassTuftPts.push({ x: fx, y: fy, z: fz, s: 0.75 + (i % 3) * 0.25 });
-        if ((i + (side > 0 ? 1 : 0)) % 2 === 0) {
-          flowerGoldPts.push({ x: fx + 0.25, y: fy, z: fz - 0.2 });
-        } else {
-          flowerCoralPts.push({ x: fx - 0.22, y: fy, z: fz + 0.22 });
+    // Tasteful low emerald coastal shrubs tucked organically outside shoulders (kept clear of close overlook foreground)
+    if (i % 4 === 0 && (cur.z < 104 || cur.z > 140)) {
+      for (const side of [-1, 1]) {
+        const off = 8.8 + Math.abs(Math.sin(i * 3.1 + side)) * 4.5;
+        const fx = cur.x + nx * side * off;
+        const fz = cur.z + nz * side * off;
+        const fy = sampleTerrainHeight(fx, fz);
+        if (fy > 3.5 && fy < 64) {
+          shrubPts.push({ x: fx, y: fy, z: fz, s: 0.78 + (i % 3) * 0.22 });
         }
       }
     }
   }
 
-  const hPostMat = new THREE.MeshStandardMaterial({ color: 0x744524, roughness: 0.82 });
+  const hPostMat = new THREE.MeshStandardMaterial({ color: 0x6e4122, roughness: 0.82 });
   const hReflMat = new THREE.MeshStandardMaterial({
     color: 0xffd56b,
     emissive: 0xf0941d,
-    emissiveIntensity: 0.75,
+    emissiveIntensity: 0.72,
   });
+  const whiteRailMat = new THREE.MeshStandardMaterial({ color: 0xf7f2e4, roughness: 0.52 });
+
+  for (const [pA, pB] of guardrailSegments) {
+    const dir = new THREE.Vector3().subVectors(pB, pA);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, dir.length() + 0.18), whiteRailMat);
+    rail.position.copy(pA).addScaledVector(dir, 0.5);
+    rail.lookAt(pB);
+    rail.castShadow = true;
+    networkGroup.add(rail);
+  }
+
   const postInst = new THREE.InstancedMesh(
     new THREE.BoxGeometry(0.24, 1.15, 0.24),
     hPostMat,
     roadsidePosts.length
   );
   const reflInst = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.29, 0.2, 0.29),
+    new THREE.BoxGeometry(0.28, 0.18, 0.28),
     hReflMat,
     roadsidePosts.length
   );
@@ -881,49 +909,20 @@ export function buildRoadsTrailsAndViaduct(sampleTerrainHeight) {
   });
   networkGroup.add(postInst, reflInst);
 
-  // Instanced lush multi-blade roadside grass clusters, golden/coral wildflowers & stone lantern mile-markers
-  if (grassTuftPts.length > 0) {
-    const grassInst = new THREE.InstancedMesh(
-      new THREE.DodecahedronGeometry(0.42, 0),
-      new THREE.MeshStandardMaterial({ color: 0x3b8c32, roughness: 0.86 }),
-      grassTuftPts.length
+  if (shrubPts.length > 0) {
+    const shrubInst = new THREE.InstancedMesh(
+      new THREE.DodecahedronGeometry(0.64, 1),
+      new THREE.MeshStandardMaterial({ color: 0x348c3a, roughness: 0.82 }),
+      shrubPts.length
     );
-    grassTuftPts.forEach((g, idx) => {
-      dObj.position.set(g.x, g.y + 0.18, g.z);
-      dObj.rotation.set(0.15, idx * 1.1, -0.1);
-      dObj.scale.set(g.s * 1.35, g.s * 0.65, g.s * 1.25);
+    shrubPts.forEach((g, idx) => {
+      dObj.position.set(g.x, g.y + 0.24, g.z);
+      dObj.rotation.set(0, idx * 1.3, 0);
+      dObj.scale.set(g.s * 1.25, g.s * 0.72, g.s * 1.2);
       dObj.updateMatrix();
-      grassInst.setMatrixAt(idx, dObj.matrix);
+      shrubInst.setMatrixAt(idx, dObj.matrix);
     });
-    networkGroup.add(grassInst);
-  }
-  if (flowerGoldPts.length > 0) {
-    const goldFlowerInst = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.18, 6, 5),
-      new THREE.MeshStandardMaterial({ color: 0xffcf38, emissive: 0x704800, emissiveIntensity: 0.22, roughness: 0.55 }),
-      flowerGoldPts.length
-    );
-    flowerGoldPts.forEach((f, idx) => {
-      dObj.position.set(f.x, f.y + 0.36, f.z);
-      dObj.scale.set(1.2, 0.72, 1.2);
-      dObj.updateMatrix();
-      goldFlowerInst.setMatrixAt(idx, dObj.matrix);
-    });
-    networkGroup.add(goldFlowerInst);
-  }
-  if (flowerCoralPts.length > 0) {
-    const coralFlowerInst = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.17, 6, 5),
-      new THREE.MeshStandardMaterial({ color: 0xf46042, emissive: 0x59180c, emissiveIntensity: 0.2, roughness: 0.55 }),
-      flowerCoralPts.length
-    );
-    flowerCoralPts.forEach((f, idx) => {
-      dObj.position.set(f.x, f.y + 0.35, f.z);
-      dObj.scale.set(1.2, 0.72, 1.2);
-      dObj.updateMatrix();
-      coralFlowerInst.setMatrixAt(idx, dObj.matrix);
-    });
-    networkGroup.add(coralFlowerInst);
+    networkGroup.add(shrubInst);
   }
 
   // Helios Span Viaduct across Cinnabar Gorge

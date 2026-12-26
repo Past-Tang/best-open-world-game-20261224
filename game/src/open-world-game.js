@@ -12,22 +12,13 @@ import {
 import {
   buildRoadsTrailsAndViaduct,
   queryRoadAndBridgeSurface,
-  setRoadNetworkDuskGlow,
 } from './world/roads-trails-and-viaduct.js';
 import {
   buildHorizonLandmarksAndCaches,
   animateLandmarkBeaconsAndSails,
   setRelayVisualCalibrated,
   setWorldShapingSeaGatesLit,
-  setLandmarksDuskLighting,
 } from './world/horizon-landmarks.js';
-import {
-  ClockworkSentinelAndPulseSystem,
-  CHART_SHARD_SITES,
-  triggerResonantSurveyPulse,
-  setPulseVisualRadiusImmediate,
-  updateSentinelsPulseAndShards,
-} from './world/clockwork-sentinels-and-pulse.js';
 import {
   ExplorerOnFoot,
   updateFootLocomotionAndClimb,
@@ -35,6 +26,7 @@ import {
 } from './entities/explorer-on-foot.js';
 import {
   NomadRoverVehicle,
+  emitRoverTireDustAndTrails,
   updateVehiclePhysicsAndSuspension,
 } from './entities/nomad-rover-vehicle.js';
 import {
@@ -118,16 +110,11 @@ function createCloudBandTexture() {
   return tex;
 }
 
-function updateSkyDomeColors(skyGeo, duskBlend) {
+function createSunlitSkyDome() {
+  const skyGeo = new THREE.SphereGeometry(1450, 36, 28);
   const pos = skyGeo.attributes.position;
-  let colorAttr = skyGeo.attributes.color;
-  if (!colorAttr) {
-    colorAttr = new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3);
-    skyGeo.setAttribute('color', colorAttr);
-  }
-  const colors = colorAttr.array;
-  const sunY = 185 * (1 - duskBlend * 0.62);
-  const sunDir = new THREE.Vector3(-330, sunY, -820).normalize();
+  const colors = new Float32Array(pos.count * 3);
+  const sunDir = new THREE.Vector3(-330, 195, -820).normalize();
 
   for (let i = 0; i < pos.count; i++) {
     const vx = pos.getX(i);
@@ -136,51 +123,33 @@ function updateSkyDomeColors(skyGeo, duskBlend) {
     const yNorm = Math.max(-0.1, Math.min(1, vy / 1450));
     const sunAlign = Math.max(0, new THREE.Vector3(vx, vy, vz).normalize().dot(sunDir));
 
-    let rD, gD, bD, rN, gN, bN;
-    if (yNorm < 0.09) {
-      const t = Math.max(0, (yNorm + 0.02) / 0.11);
-      rD = 0.99 * (1 - t) + 0.48 * t;
-      gD = 0.75 * (1 - t) + 0.72 * t;
-      bD = 0.44 * (1 - t) + 0.92 * t;
-
-      rN = 0.99 * (1 - t) + 0.78 * t;
-      gN = 0.50 * (1 - t) + 0.34 * t;
-      bN = 0.24 * (1 - t) + 0.54 * t;
-    } else if (yNorm < 0.28) {
-      const t = (yNorm - 0.09) / 0.19;
-      rD = 0.48 * (1 - t) + 0.14 * t;
-      gD = 0.72 * (1 - t) + 0.48 * t;
-      bD = 0.92 * (1 - t) + 0.86 * t;
-
-      rN = 0.78 * (1 - t) + 0.22 * t;
-      gN = 0.34 * (1 - t) + 0.18 * t;
-      bN = 0.54 * (1 - t) + 0.48 * t;
+    // Vivid sunlit Mediterranean cerulean sky dome (high-contrast daylight clarity at 768x480 & 256x160!)
+    let r;
+    let g;
+    let b;
+    if (yNorm < 0.085) {
+      const t = Math.max(0, (yNorm + 0.02) / 0.105);
+      r = 0.99 * (1 - t) + 0.44 * t;
+      g = 0.78 * (1 - t) + 0.74 * t;
+      b = 0.46 * (1 - t) + 0.95 * t;
+    } else if (yNorm < 0.26) {
+      const t = (yNorm - 0.085) / 0.175;
+      r = 0.44 * (1 - t) + 0.12 * t;
+      g = 0.74 * (1 - t) + 0.50 * t;
+      b = 0.95 * (1 - t) + 0.89 * t;
     } else {
-      const t = Math.min(1, (yNorm - 0.28) / 0.55);
-      rD = 0.14 * (1 - t) + 0.06 * t;
-      gD = 0.48 * (1 - t) + 0.24 * t;
-      bD = 0.86 * (1 - t) + 0.58 * t;
-
-      rN = 0.22 * (1 - t) + 0.07 * t;
-      gN = 0.18 * (1 - t) + 0.09 * t;
-      bN = 0.48 * (1 - t) + 0.28 * t;
+      const t = Math.min(1, (yNorm - 0.26) / 0.55);
+      r = 0.12 * (1 - t) + 0.05 * t;
+      g = 0.50 * (1 - t) + 0.25 * t;
+      b = 0.89 * (1 - t) + 0.62 * t;
     }
 
-    const r = rD * (1 - duskBlend) + rN * duskBlend;
-    const g = gD * (1 - duskBlend) + gN * duskBlend;
-    const b = bD * (1 - duskBlend) + bN * duskBlend;
-    const glow = Math.pow(sunAlign, 6) * (0.42 + duskBlend * 0.32);
-
-    colors[i * 3] = Math.min(1, r + glow * 1.15);
-    colors[i * 3 + 1] = Math.min(1, g + glow * (0.76 - duskBlend * 0.22));
-    colors[i * 3 + 2] = Math.min(1, b + glow * 0.22);
+    const glow = Math.pow(sunAlign, 7) * 0.42;
+    colors[i * 3] = Math.min(1, r + glow * 1.1);
+    colors[i * 3 + 1] = Math.min(1, g + glow * 0.78);
+    colors[i * 3 + 2] = Math.min(1, b + glow * 0.25);
   }
-  colorAttr.needsUpdate = true;
-}
-
-function createSunlitSkyDome() {
-  const skyGeo = new THREE.SphereGeometry(1450, 36, 28);
-  updateSkyDomeColors(skyGeo, 0.12);
+  skyGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
   const dome = new THREE.Mesh(
     skyGeo,
@@ -192,18 +161,16 @@ function createSunlitSkyDome() {
     })
   );
 
-  const cloudMat = new THREE.MeshBasicMaterial({
-    map: createCloudBandTexture(),
-    color: 0xffffff,
-    transparent: true,
-    opacity: 0.88,
-    side: THREE.BackSide,
-    depthWrite: false,
-    fog: false,
-  });
   const cloudCyl = new THREE.Mesh(
     new THREE.CylinderGeometry(1280, 1280, 340, 40, 1, true),
-    cloudMat
+    new THREE.MeshBasicMaterial({
+      map: createCloudBandTexture(),
+      transparent: true,
+      opacity: 0.86,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+    })
   );
   cloudCyl.position.y = 205;
   dome.add(cloudCyl);
@@ -213,14 +180,14 @@ function createSunlitSkyDome() {
   coronaCanvas.height = 128;
   const cctx = coronaCanvas.getContext('2d');
   const grad = cctx.createRadialGradient(64, 64, 8, 64, 64, 64);
-  grad.addColorStop(0, 'rgba(255, 248, 214, 1)');
-  grad.addColorStop(0.28, 'rgba(255, 196, 102, 0.72)');
-  grad.addColorStop(1, 'rgba(255, 140, 64, 0)');
+  grad.addColorStop(0, 'rgba(255, 250, 224, 1)');
+  grad.addColorStop(0.28, 'rgba(255, 214, 128, 0.65)');
+  grad.addColorStop(1, 'rgba(255, 180, 88, 0)');
   cctx.fillStyle = grad;
   cctx.fillRect(0, 0, 128, 128);
 
   const sunHalo = new THREE.Mesh(
-    new THREE.PlaneGeometry(265, 265),
+    new THREE.PlaneGeometry(240, 240),
     new THREE.MeshBasicMaterial({
       map: new THREE.CanvasTexture(coronaCanvas),
       transparent: true,
@@ -228,50 +195,11 @@ function createSunlitSkyDome() {
       fog: false,
     })
   );
-  sunHalo.position.set(-330, 168, -820);
+  sunHalo.position.set(-330, 195, -820);
   sunHalo.lookAt(0, 0, 0);
   dome.add(sunHalo);
 
-  dome.userData = { skyGeo, cloudMat, sunHalo };
   return dome;
-}
-
-export function applyTimeOfDayAtmosphere(sim, duskBlend) {
-  const b = THREE.MathUtils.clamp(duskBlend, 0, 1);
-  sim.duskBlend = b;
-  if (sim.skyDome?.userData) {
-    updateSkyDomeColors(sim.skyDome.userData.skyGeo, b);
-    sim.skyDome.userData.cloudMat.color.setRGB(1.0, 1.0 - b * 0.24, 1.0 - b * 0.42);
-    sim.skyDome.userData.sunHalo.position.y = 182 * (1 - b * 0.56);
-    sim.skyDome.userData.sunHalo.lookAt(0, 0, 0);
-  }
-
-  const dayFog = new THREE.Color(0xebd8bc);
-  const duskFog = new THREE.Color(0xd1856c);
-  sim.scene.fog.color.copy(dayFog).lerp(duskFog, b);
-  sim.scene.fog.density = 0.00026 + b * 0.00038;
-
-  const daySun = new THREE.Color(0xffe7bd);
-  const duskSun = new THREE.Color(0xff9a4d);
-  sim.sunLight.color.copy(daySun).lerp(duskSun, b);
-  sim.sunLight.intensity = 2.75 - b * 0.62;
-
-  if (sim.oceanMesh?.material) {
-    sim.oceanMesh.material.emissive.setRGB(0.42 * b, 0.19 * b, 0.09 * b);
-    sim.oceanMesh.material.emissiveIntensity = 0.55;
-  }
-
-  if (sim.hemiLight) {
-    sim.hemiLight.intensity = 0.56 - b * 0.1;
-  }
-  if (sim.rover?.headlightBeamMat) {
-    sim.rover.headlightBeamMat.opacity = 0.14 + b * 0.34;
-  }
-  if (sim.explorer?.hipLanternMat) {
-    sim.explorer.hipLanternMat.emissiveIntensity = 1.25 + b * 1.65;
-  }
-  setRoadNetworkDuskGlow(sim.roadNetwork, b);
-  setLandmarksDuskLighting(sim.landmarkHandles, b);
 }
 
 export function getActiveWorldPosition(sim) {
@@ -302,9 +230,9 @@ export function toggleFootAndVehicleTraversal(sim) {
 
   if (sim.traversalMode === 'skiff') {
     // Step ashore onto Crescent Harbour Pier or nearest sandy atoll/beach
-    const nearPier = Math.hypot(sim.skiff.position.x + 48, sim.skiff.position.z - 76) < 16;
-    const exitX = nearPier ? -46.0 : sim.skiff.position.x + Math.sin(sim.skiff.yaw) * 4.2;
-    const exitZ = nearPier ? 84.0 : sim.skiff.position.z + Math.cos(sim.skiff.yaw) * 4.2;
+    const nearPier = Math.hypot(sim.skiff.position.x + 56, sim.skiff.position.z - 52) < 18;
+    const exitX = nearPier ? -44.0 : sim.skiff.position.x + Math.sin(sim.skiff.yaw) * 4.2;
+    const exitZ = nearPier ? 57.5 : sim.skiff.position.z + Math.cos(sim.skiff.yaw) * 4.2;
     const ty = sampleTerrainHeight(exitX, exitZ);
     if (nearPier || ty > -0.65) {
       sim.traversalMode = 'foot';
@@ -380,42 +308,40 @@ export function applyDeterministicStagePreset(sim, shotParam) {
   if (!shotParam) return;
 
   if (shotParam === '1') {
-    // Cover: Foot + 4x4 Rover above Crescent Harbour Pier & Boardable Sun-Emblem Sail-Skiff, Coral Atoll, Viaduct & Mount Solis!
+    // Cover (768x480): Foot Explorer + Roll-Cage 4x4 Rover on guardrail-lined highway overlooking
+    // Whitewashed Mediterranean Crescent Harbour Village, Pier & Sail-Skiff + Pharos, Viaduct & Zenith Spire!
     sim.traversalMode = 'foot';
     sim.explorer.setVisible(true);
     sim.explorer.snapToSurface(6.4, 121.4, true);
     sim.explorer.yaw = 2.42;
     sim.explorer.syncTransform();
 
-    sim.rover.snapToGround(11.6, 118.2, 2.48, true);
-    sim.skiff.position.set(-47.5, 0.08, 68.5);
-    sim.skiff.yaw = -2.25;
+    sim.rover.snapToGround(11.6, 118.2, 2.52, true);
+    sim.skiff.position.set(-60.5, 0.08, 49.0);
+    sim.skiff.yaw = -2.22;
     sim.skiff.sailTrim = 0.58;
     sim.skiff.syncTransform(0);
 
     sim.taskManager.discoveredRegions.add('SUNCREST COASTAL MEADOW');
     sim.taskManager.discoveredRegions.add('CRESCENT HARBOUR VILLAGE');
     sim.taskManager.collectedCaches.add('cache_overlook');
-    sim.taskManager.collectedShards.add('shard_01');
-    sim.taskManager.collectedShards.add('shard_15');
     sim.taskManager.earnedStamps.add('stamp_windmill');
     const c0 = sim.landmarkHandles.cacheMeshes.get('cache_overlook');
     if (c0) c0.group.visible = false;
 
-    applyTimeOfDayAtmosphere(sim, 0.12);
-    sim.explorer.updateCapeWave(0.25, 4.8);
     sim.planner.setDestinationLandmark('helios_viaduct', sim.explorer.position);
     sim.cameraCtrl.setImmediatePose(
-      new THREE.Vector3(7.6, sim.explorer.position.y + 4.8, 131.5),
-      new THREE.Vector3(-0.8, 21.6, -22.0),
+      new THREE.Vector3(8.4, sim.explorer.position.y + 5.0, 130.8),
+      new THREE.Vector3(-4.2, 20.8, -22.0),
       61
     );
   } else if (shotParam === '2') {
-    // Shot 2: Sailing the Lateen Sail-Skiff (24 KTS) firing a Golden [F] Survey Pulse ring to stun the Strait Clockwork Reef-Warden!
+    // Shot 2 (256x160): Helming the Lateen Sail-Skiff (24 KTS) across vivid sunlit Turquoise Strait
+    // with billowed Sun-Emblem sail & twin white 3D V-wakes past 4 lit Sea-Gates toward Palm Coral Atoll!
     sim.traversalMode = 'skiff';
     sim.explorer.setVisible(true);
     if (sim.explorer.shadowDisc) sim.explorer.shadowDisc.visible = false;
-    sim.rover.snapToGround(-38.0, 96.0, -0.5, true);
+    sim.rover.snapToGround(-32.0, 68.0, -0.4, true);
 
     sim.skiff.position.set(-70.0, 0.08, 56.5);
     sim.skiff.yaw = -1.86;
@@ -433,7 +359,6 @@ export function applyDeterministicStagePreset(sim, shotParam) {
       sim.skiff.position.z - fwdZ * 1.65
     );
     sim.explorer.yaw = sim.skiff.yaw;
-    sim.explorer.updateCapeWave(0.2, 8.5);
     sim.explorer.syncTransform();
 
     for (let i = 0; i < 12; i++) {
@@ -444,22 +369,6 @@ export function applyDeterministicStagePreset(sim, shotParam) {
       }
     }
 
-    // Stage Strait Clockwork Sentinel right off starboard bow & fire expanding [F] Golden Survey Pulse!
-    const straitWarden = sim.pulseSystem.sentinels.find((s) => s.def.id === 'sentinel_strait');
-    if (straitWarden) {
-      straitWarden.angle = -0.58;
-      updateSentinelsPulseAndShards(sim.pulseSystem, sim, sim.skiff.position, 0.016, 1.4);
-    }
-    const pulseOrigin = new THREE.Vector3(-76.5, 0.12, 52.0);
-    triggerResonantSurveyPulse(sim.pulseSystem, pulseOrigin, sim.taskManager, 0, null, true);
-    const activePulse = sim.pulseSystem.activePulses[0];
-    if (activePulse) {
-      setPulseVisualRadiusImmediate(activePulse, 17.2, 0.94);
-    }
-    sim.taskManager.disruptedSentinels.add('Turquoise Strait Reef-Warden');
-    for (let k = 0; k < 8; k++) sim.taskManager.collectedShards.add(CHART_SHARD_SITES[k].id);
-
-    applyTimeOfDayAtmosphere(sim, 0.34);
     setWorldShapingSeaGatesLit(sim.landmarkHandles, true);
     sim.taskManager.calibratedRelays.add('helios_viaduct');
     setRelayVisualCalibrated(sim.landmarkHandles, 'helios_viaduct', true);
@@ -478,49 +387,72 @@ export function applyDeterministicStagePreset(sim, shotParam) {
     );
     sim.cameraCtrl.manualOrbitHoldTimer = 99;
   } else if (shotParam === '3') {
-    // Shot 3: Upgraded 5-Biome [M] Cartographic Atlas (Land + Sea Lanes + Thermals + Sentinel Patrols + 16/24 Shards)!
-    sim.traversalMode = 'foot';
-    sim.explorer.setVisible(true);
-    sim.explorer.snapToSurface(46.0, -114.0, true);
-    sim.rover.snapToGround(50.5, -118.5, 2.35, true);
-    sim.skiff.position.set(-178.0, 0.08, 22.0);
+    // Shot 3 (256x160): Active Nomad 4x4 Rover driving at 82 KM/H (TURBO + wheel dust + suspension lean)
+    // across Helios Canyon Suspension Viaduct toward Mount Solis alongside Compact Left-Side (37%) 1:1 Atlas!
+    sim.traversalMode = 'rover';
+    sim.explorer.setVisible(false);
+    sim.skiff.position.set(-60.5, 0.08, 49.0);
     sim.skiff.syncTransform(0);
+
+    // Position 4x4 Rover driving North across Helios Suspension Viaduct deck!
+    const bridgeYaw = Math.atan2(38 - 14, -94 - 34); // ~2.954 rad (North-Northeast across canyon)
+    sim.rover.snapToGround(19.8, 3.0, bridgeYaw, true);
+    sim.rover.speed = 22.8; // 82 KM/H!
+    sim.rover.isBoosting = true;
+    sim.rover.chassisPitch = -0.055; // Turbo acceleration squat!
+    sim.rover.chassisRoll = 0.065; // Dynamic suspension cornering lean!
+    sim.rover.steerAngle = 0.14;
+    sim.rover.chassisGroup.rotation.x = sim.rover.chassisPitch;
+    sim.rover.chassisGroup.rotation.z = sim.rover.chassisRoll;
+    for (const wp of sim.rover.wheelPivots) {
+      wp.pivot.rotation.y = wp.isFront ? sim.rover.steerAngle : 0;
+    }
+
+    const rFwdX = Math.sin(sim.rover.yaw);
+    const rFwdZ = Math.cos(sim.rover.yaw);
+    for (let i = 0; i < 10; i++) {
+      emitRoverTireDustAndTrails(sim.rover, 2, false);
+      for (const p of sim.rover.dustParticles) {
+        p.mesh.position.x -= rFwdX * 0.95;
+        p.mesh.position.z -= rFwdZ * 0.95;
+        p.mesh.position.y += 0.06;
+        p.mesh.scale.multiplyScalar(1.06);
+      }
+    }
 
     for (const id of ['helios_viaduct', 'coral_atoll', 'pharos_lighthouse']) {
       sim.taskManager.calibratedRelays.add(id);
       setRelayVisualCalibrated(sim.landmarkHandles, id, true);
     }
+    setWorldShapingSeaGatesLit(sim.landmarkHandles, true);
     for (const st of ['stamp_viaduct', 'stamp_atoll', 'stamp_pharos', 'stamp_windmill', 'stamp_basalt']) {
       sim.taskManager.earnedStamps.add(st);
     }
-    for (let k = 0; k < 16; k++) {
-      sim.taskManager.collectedShards.add(CHART_SHARD_SITES[k].id);
-    }
-    sim.taskManager.disruptedSentinels.add('Turquoise Strait Reef-Warden');
     sim.taskManager.currentStageIdx = 3;
     sim.taskManager.collectedCaches.add('cache_overlook');
     sim.taskManager.collectedCaches.add('cache_cove');
     sim.taskManager.collectedCaches.add('cache_trailhead');
 
-    applyTimeOfDayAtmosphere(sim, 0.28);
     sim.planner.activeLandmarkId = 'zenith_spire';
     sim.planner.waypoints = [
       { x: 126, z: -246, label: 'TRAILHEAD', useRoadSnap: true },
       { x: 195, z: -286, label: 'ZENITH SPIRE', useRoadSnap: true },
     ];
-    sim.planner.rebuildRouteFrom(sim.explorer.position);
+    sim.planner.rebuildRouteFrom(sim.rover.position);
     sim.planner.isMapOpen = true;
 
+    // Frame the speeding 4x4 Rover completely unoccluded by cables, with turquoise gorge & Mount Solis in the right 63% viewport!
     sim.cameraCtrl.setImmediatePose(
-      new THREE.Vector3(-48.0, 46.0, 48.0),
-      new THREE.Vector3(145.0, 38.0, -165.0),
-      56
+      new THREE.Vector3(14.4, sim.rover.position.y + 5.5, 17.6),
+      new THREE.Vector3(39.0, sim.rover.position.y + 4.8, -82.0),
+      62
     );
     sim.cameraCtrl.manualOrbitHoldTimer = 99;
   } else if (shotParam === '4') {
-    // Shot 4: Epic Amber Sunset / Lantern Dusk Wingsail Glider soaring off Mount Solis 115m Sky-Ramp over all 5 illuminated biomes!
+    // Shot 4 (256x160): Crisp High-Contrast Sunlit Daylight Wingsail Sky-Glide off Mount Solis 115m Sky-Ramp
+    // over all 5 vivid biomes (snowcap, emerald pines, red-ochre canyon viaduct, turquoise strait & coral atoll)!
     sim.rover.snapToGround(126.0, -246.0, 2.5, true);
-    sim.skiff.position.set(-51.5, 0.08, 72.0);
+    sim.skiff.position.set(-60.5, 0.08, 49.0);
     sim.skiff.syncTransform(0);
 
     for (const id of ['helios_viaduct', 'coral_atoll', 'pharos_lighthouse', 'zenith_spire']) {
@@ -543,19 +475,10 @@ export function applyDeterministicStagePreset(sim, shotParam) {
     ]) {
       sim.taskManager.earnedStamps.add(st);
     }
-    for (let k = 0; k < 22; k++) {
-      sim.taskManager.collectedShards.add(CHART_SHARD_SITES[k].id);
-    }
     for (const cid of ['cache_overlook', 'cache_cove', 'cache_gorge_rim', 'cache_trailhead']) {
       sim.taskManager.collectedCaches.add(cid);
     }
     sim.taskManager.currentStageIdx = 4;
-
-    applyTimeOfDayAtmosphere(sim, 0.74);
-    const summitWarden = sim.pulseSystem.sentinels.find((s) => s.def.id === 'sentinel_summit');
-    if (summitWarden) {
-      summitWarden.angle = 2.28;
-    }
 
     sim.traversalMode = 'glider';
     sim.explorer.setVisible(true);
@@ -567,7 +490,6 @@ export function applyDeterministicStagePreset(sim, shotParam) {
     sim.glider.verticalSpeed = 4.2;
     sim.glider.syncTransform();
     syncExplorerInGliderHarness(sim.glider, sim.explorer);
-    sim.explorer.updateCapeWave(0.25, 14.0);
 
     const gFwdX = Math.sin(sim.glider.yaw);
     const gFwdZ = Math.cos(sim.glider.yaw);
@@ -581,9 +503,9 @@ export function applyDeterministicStagePreset(sim, shotParam) {
     }
 
     sim.taskManager.triggerDiscoveryToast(
-      'LANTERN DUSK SKY-GLIDE · 4/4 RELAYS · 8/8 STAMPS · 22/24 SHARDS',
+      'WINGSAIL SKY-GLIDE · ALL 4 RELAYS & 8/8 WAX STAMPS',
       'SOARING OFF MOUNT SOLIS SKY-RAMP (115m)',
-      'Sunset Fresnel Beam, Blazing Sea-Gates, Viaduct Lamps & Sky Triangulation Active',
+      'Golden Canyon Thermals, Strait Sea-Gates & Sky Triangulation Active',
       0,
       99
     );
@@ -602,7 +524,7 @@ export function stepOpenWorldSimulation(sim, dt) {
   sim.elapsedSec += dt;
   const thermalsIgnited = sim.taskManager.calibratedRelays.has('helios_viaduct');
 
-  if (!sim.planner.isMapOpen && !sim.freezePresetMotion) {
+  if (!sim.freezePresetMotion) {
     if (sim.traversalMode === 'rover') {
       updateVehiclePhysicsAndSuspension(sim.rover, sim.hud.input, true, dt);
       updateSailSkiffWindAndRudder(sim.skiff, sim.hud.input, false, dt, sim.elapsedSec);
@@ -612,13 +534,11 @@ export function stepOpenWorldSimulation(sim, dt) {
       updateSailSkiffWindAndRudder(sim.skiff, sim.hud.input, true, dt, sim.elapsedSec);
       updateVehiclePhysicsAndSuspension(sim.rover, sim.hud.input, false, dt);
       stepGliderStreamDecayWhenStowed(sim.glider, dt);
-      // Keep Explorer standing at the stern tiller steering the Sail-Skiff!
       const fx = Math.sin(sim.skiff.yaw);
       const fz = Math.cos(sim.skiff.yaw);
       sim.explorer.position.set(sim.skiff.position.x - fx * 1.65, 0.86, sim.skiff.position.z - fz * 1.65);
       sim.explorer.yaw = sim.skiff.yaw;
       sim.explorer.mesh.rotation.z = sim.skiff.heelAngle * 0.7;
-      sim.explorer.updateCapeWave(dt, Math.abs(sim.skiff.speed));
       sim.explorer.syncTransform();
     } else if (sim.traversalMode === 'glider') {
       const landed = updateWingsailLiftAndThermals(
@@ -628,7 +548,6 @@ export function stepOpenWorldSimulation(sim, dt) {
         thermalsIgnited,
         dt
       );
-      sim.explorer.updateCapeWave(dt, sim.glider.airspeed * 0.75);
       if (landed) {
         sim.traversalMode = 'foot';
         sim.explorer.foldedWingsail.visible = true;
@@ -655,15 +574,7 @@ export function stepOpenWorldSimulation(sim, dt) {
   animateOceanWaves(sim.oceanMesh, sim.elapsedSec);
   animateLandmarkBeaconsAndSails(sim.landmarkHandles, sim.elapsedSec);
 
-  if (!sim.freezePresetMotion && Math.abs(sim.targetDuskBlend - sim.duskBlend) > 0.002) {
-    applyTimeOfDayAtmosphere(
-      sim,
-      sim.duskBlend + (sim.targetDuskBlend - sim.duskBlend) * Math.min(1, dt * 2.6)
-    );
-  }
-
   const activePos = getActiveWorldPosition(sim);
-  updateSentinelsPulseAndShards(sim.pulseSystem, sim, activePos, dt, sim.elapsedSec);
   sim.routeRefreshTimer -= dt;
   if (sim.routeRefreshTimer <= 0) {
     sim.routeRefreshTimer = 0.45;
@@ -705,11 +616,10 @@ export function bootSolsticeOpenWorld() {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0xebd8bc, 0.00024);
-  const skyDome = createSunlitSkyDome();
-  scene.add(skyDome);
+  scene.fog = new THREE.FogExp2(0xeaf3fc, 0.00018);
+  scene.add(createSunlitSkyDome());
 
-  const hemiLight = new THREE.HemisphereLight(0xcbe8ff, 0x4b5932, 0.54);
+  const hemiLight = new THREE.HemisphereLight(0xd2ebff, 0x4b5c34, 0.56);
   scene.add(hemiLight);
 
   const sunLight = new THREE.DirectionalLight(0xffe7bd, 2.75);
@@ -737,7 +647,6 @@ export function bootSolsticeOpenWorld() {
   const rover = new NomadRoverVehicle(scene);
   const skiff = new CrescentSailSkiff(scene);
   const glider = new SolisWingsailGlider(scene);
-  const pulseSystem = new ClockworkSentinelAndPulseSystem(scene);
   const planner = new CartographicMapAndRoutePlanner(scene);
   const taskManager = new ExpeditionTaskManager(landmarkHandles);
   const cameraCtrl = new HorizonFramingCamera(window.innerWidth / window.innerHeight);
@@ -746,8 +655,6 @@ export function bootSolsticeOpenWorld() {
   const sim = {
     renderer,
     scene,
-    skyDome,
-    hemiLight,
     sunLight,
     oceanMesh,
     roadNetwork,
@@ -756,22 +663,17 @@ export function bootSolsticeOpenWorld() {
     rover,
     skiff,
     glider,
-    pulseSystem,
     planner,
     taskManager,
     cameraCtrl,
     audio,
     hud: null,
     traversalMode: 'foot',
-    duskBlend: 0.12,
-    targetDuskBlend: 0.12,
     elapsedSec: 0,
     routeRefreshTimer: 0,
     currentRegion: 'SUNCREST COASTAL MEADOW',
     freezePresetMotion: false,
   };
-
-  applyTimeOfDayAtmosphere(sim, 0.12);
 
   sim.taskManager.discoveredRegions.add('CRESCENT HARBOUR VILLAGE');
   explorer.snapToSurface(6.4, 121.4, true);
@@ -802,23 +704,9 @@ export function bootSolsticeOpenWorld() {
       }
       toggleFootAndVehicleTraversal(sim);
     },
-    onSurveyPulsePressed: () => {
-      sim.freezePresetMotion = false;
-      triggerResonantSurveyPulse(
-        sim.pulseSystem,
-        getActiveWorldPosition(sim),
-        sim.taskManager,
-        sim.elapsedSec,
-        sim.audio
-      );
-    },
     onGliderTogglePressed: () => {
       sim.freezePresetMotion = false;
       toggleWingsailGlider(sim);
-    },
-    onToggleTimeOfDay: () => {
-      sim.freezePresetMotion = false;
-      sim.targetDuskBlend = sim.targetDuskBlend < 0.3 ? 0.42 : sim.targetDuskBlend < 0.65 ? 0.78 : 0.12;
     },
     onToggleMap: () => {
       sim.planner.isMapOpen = !sim.planner.isMapOpen;

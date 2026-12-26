@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { sampleTerrainHeight, WATER_LEVEL_Y, WORLD_HALF_SIZE } from '../world/terrain-and-biomes.js';
+import { sampleTradeWindAndGustVector } from '../world/wind-currents-and-harbour.js';
 
 function createSunEmblemSailTexture() {
   const c = document.createElement('canvas');
@@ -47,9 +48,9 @@ function createSunEmblemSailTexture() {
 export class CrescentSailSkiff {
   constructor(scene) {
     this.scene = scene;
-    // Moored right off the seaward end of Crescent Harbour Pier, bow pointing out into Crescent Strait
-    this.position = new THREE.Vector3(-47.5, WATER_LEVEL_Y + 0.08, 68.5);
-    this.yaw = -2.25; // Pointing WNW out toward Solis Coral Atoll with sunlit broadside sail!
+    // Moored right off the seaward end of Crescent Harbour Village Pier (-60.5, 49.0), bow pointing out to sea
+    this.position = new THREE.Vector3(-60.5, WATER_LEVEL_Y + 0.08, 49.0);
+    this.yaw = -2.22; // Pointing WNW out toward Solis Coral Atoll with sunlit broadside sail!
     this.speed = 0; // m/s (1 m/s = 1.944 knots)
     this.rudderAngle = 0;
     this.heelAngle = 0;
@@ -301,9 +302,10 @@ export function updateSailSkiffWindAndRudder(skiff, inputState, isOccupied, dt, 
   const fwdX = Math.sin(skiff.yaw);
   const fwdZ = Math.cos(skiff.yaw);
 
-  // Prevailing golden-hour trade wind from West-Southwest; beam reach delivers bonus speed!
+  // Sample dynamic spatial trade-wind & strait Venturi gust boost!
+  const wind = sampleTradeWindAndGustVector(skiff.position.x, 2.0, skiff.position.z, elapsedSec);
   const windDot = fwdX * 0.76 + fwdZ * -0.65;
-  skiff.windEfficiency = 0.88 + (1 - Math.abs(windDot) * 0.45) * 0.3;
+  skiff.windEfficiency = (0.86 + (1 - Math.abs(windDot) * 0.44) * 0.28) * Math.min(1.18, wind.gustFactor);
 
   skiff.rudderAngle += (steer * 0.55 - skiff.rudderAngle) * Math.min(1, dt * 7.5);
   const targetSailTrim = 0.34 * (windDot >= 0 ? 1 : -1) + skiff.rudderAngle * 0.35;

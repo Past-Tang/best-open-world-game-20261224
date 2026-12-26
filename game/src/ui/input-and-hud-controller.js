@@ -121,13 +121,7 @@ export class InputAndHudController {
 
       if (!e.repeat) {
         if (code === 'KeyE') this.callbacks.onInteractPressed();
-        if (code === 'KeyF' && this.callbacks.onSurveyPulsePressed) {
-          this.callbacks.onSurveyPulsePressed();
-        }
         if (code === 'KeyG') this.callbacks.onGliderTogglePressed();
-        if (code === 'KeyT' && this.callbacks.onToggleTimeOfDay) {
-          this.callbacks.onToggleTimeOfDay();
-        }
         if (code === 'KeyM' || (code === 'Escape' && this.callbacks.isMapOpen())) {
           this.callbacks.onToggleMap();
         }
@@ -259,10 +253,6 @@ function drawCompassRibbon(canvas, cameraYaw, activePos) {
 }
 
 function updateScreenSpaceWorldMarkers(hud, camera, activePos, planner, taskManager) {
-  if (planner.isMapOpen) {
-    hud.dom.markersLayer.style.display = 'none';
-    return;
-  }
   hud.dom.markersLayer.style.display = 'block';
 
   const vw = window.innerWidth;
@@ -298,6 +288,7 @@ function updateScreenSpaceWorldMarkers(hud, camera, activePos, planner, taskMana
 
   const activeKeys = new Set();
   const proj = new THREE.Vector3();
+  const placedPills = [];
 
   for (const item of items) {
     activeKeys.add(item.key);
@@ -319,18 +310,26 @@ function updateScreenSpaceWorldMarkers(hud, camera, activePos, planner, taskMana
     const sx = (proj.x * 0.5 + 0.5) * vw;
     const sy = (-proj.y * 0.5 + 0.5) * vh;
 
-    const inTopLeftHud = sx < 358 && sy < 302;
-    const inTopRightHud = sx > vw - 248 && sy < 312;
+    const inLeftAtlas = planner.isMapOpen && sx < 512;
+    const inTopLeftHud = !planner.isMapOpen && sx < 378 && sy < 302;
+    const inTopRightHud = !planner.isMapOpen && sx > vw - 248 && sy < 312;
     const inBottomHud = sy > vh - 146;
-    if (sx < 44 || sx > vw - 44 || sy < 54 || inTopLeftHud || inTopRightHud || inBottomHud) {
+    if (sx < 44 || sx > vw - 44 || sy < 54 || inLeftAtlas || inTopLeftHud || inTopRightHud || inBottomHud) {
       el.style.display = 'none';
       continue;
     }
 
-    // Clamp pill center X so wide callout badges never clip under top-left Contract card or top-right Minimap!
-    const minSafeX = sy < 316 ? 446 : 92;
-    const maxSafeX = sy < 324 ? vw - 338 : vw - 92;
+    // Clamp pill center X so wide callout badges never clip under left Atlas, Contract card, or Minimap!
+    const minSafeX = planner.isMapOpen ? 566 : sy < 316 ? 458 : 92;
+    const maxSafeX = !planner.isMapOpen && sy < 324 ? vw - 338 : vw - 92;
     const clampedSx = Math.max(minSafeX, Math.min(maxSafeX, sx));
+    let finalSy = sy;
+    for (const prev of placedPills) {
+      if (Math.abs(clampedSx - prev.x) < 156 && Math.abs(finalSy - prev.y) < 32) {
+        finalSy = prev.y + (finalSy >= prev.y ? 32 : -32);
+      }
+    }
+    placedPills.push({ x: clampedSx, y: finalSy });
 
     const dist = Math.round(Math.hypot(item.x - activePos.x, item.z - activePos.z));
     const cls = item.isCompleted
@@ -341,7 +340,7 @@ function updateScreenSpaceWorldMarkers(hud, camera, activePos, planner, taskMana
     const prefix = item.isCompleted ? '✓ ' : item.isWaypoint ? '◆ ' : '▲ ';
     el.style.display = 'flex';
     el.style.left = `${clampedSx.toFixed(1)}px`;
-    el.style.top = `${sy.toFixed(1)}px`;
+    el.style.top = `${finalSy.toFixed(1)}px`;
     el.innerHTML = `<div class="${cls}"><span>${prefix}${item.label}</span><span class="marker-dist">${dist}m</span></div><div class="marker-stem"></div>`;
   }
 
@@ -388,7 +387,7 @@ export function syncHudPanelsAndWorldLabels(hud, sim) {
     taskManager.calibratedRelays.size >= 4
       ? 'ALL 4 RELAYS ONLINE'
       : `CONTRACT ${roman[stage.stageIndex - 1] || 'I'} / IV`;
-  hud.dom.discoveryCounter.textContent = `RELAYS ${taskManager.calibratedRelays.size}/4 · STAMPS ${taskManager.earnedStamps.size}/8 · SHARDS ${taskManager.collectedShards.size}/24`;
+  hud.dom.discoveryCounter.textContent = `RELAYS ${taskManager.calibratedRelays.size}/4 · STAMPS ${taskManager.earnedStamps.size}/8`;
   hud.dom.taskTitle.textContent = stage.title;
   hud.dom.taskDetail.textContent = stage.detail;
   hud.dom.taskChecklist.innerHTML = stage.steps
@@ -409,8 +408,7 @@ export function syncHudPanelsAndWorldLabels(hud, sim) {
   hud.dom.regionName.textContent = currentRegion;
   const activeSlope = traversalMode === 'rover' ? rover.currentSlopeDeg : explorer.currentSlopeDeg;
   const biome = classifySurfaceBiome(activePos.x, activePos.z, activePos.y, activeSlope);
-  const todTag = sim.duskBlend > 0.52 ? 'LANTERN DUSK' : sim.duskBlend > 0.25 ? 'AMBER SUNSET' : 'GOLDEN HOUR';
-  hud.dom.biomeBadge.textContent = `${biome.label} · ${Math.max(0, Math.round(activePos.y))}m · ${todTag}`;
+  hud.dom.biomeBadge.textContent = `${biome.label} · ${Math.max(0, Math.round(activePos.y))}m ASL`;
 
   // 3. 4-Mode Switcher Pills & Mode-Specific Telemetry
   for (const chip of hud.dom.modeSwitcher.children) {
@@ -484,15 +482,6 @@ export function syncHudPanelsAndWorldLabels(hud, sim) {
   const nearSkyRamp =
     Math.hypot(activePos.x - 189, activePos.z + 266) < 16 ||
     Math.hypot(activePos.x - 48, activePos.z - 58) < 14;
-  let nearActiveWarden = null;
-  if (sim.pulseSystem) {
-    for (const s of sim.pulseSystem.sentinels) {
-      if (s.stunTimer <= 0) {
-        const wd = Math.hypot(activePos.x - s.position.x, activePos.z - s.position.z);
-        if (wd < 28) nearActiveWarden = { name: s.def.name, dist: wd };
-      }
-    }
-  }
 
   if (planner.isMapOpen) {
     hud.dom.promptBox.classList.add('hidden');
@@ -500,10 +489,6 @@ export function syncHudPanelsAndWorldLabels(hud, sim) {
     hud.dom.promptBox.classList.remove('hidden');
     hud.dom.promptKeycap.textContent = 'E';
     hud.dom.promptText.textContent = `Calibrate ${nearRelay.landmark.name} (${nearRelay.distance.toFixed(1)} m)`;
-  } else if (nearActiveWarden) {
-    hud.dom.promptBox.classList.remove('hidden');
-    hud.dom.promptKeycap.textContent = 'F';
-    hud.dom.promptText.textContent = `Survey Pulse to Stun ${nearActiveWarden.name} (${nearActiveWarden.dist.toFixed(0)} m)`;
   } else if (traversalMode === 'foot' && roverDist <= 6.8) {
     hud.dom.promptBox.classList.remove('hidden');
     hud.dom.promptKeycap.textContent = 'E';
@@ -558,16 +543,16 @@ export function syncHudPanelsAndWorldLabels(hud, sim) {
       taskManager
     );
     hud.dom.routeSummary.innerHTML = `
-      <div class="summary-box"><span>PLOTTED ROUTE</span><strong>${metrics.totalDistance} m (${planner.waypoints.length} stop${planner.waypoints.length === 1 ? '' : 's'})</strong></div>
-      <div class="summary-box ${metrics.maxSlopeDeg > 28 ? 'warn' : ''}"><span>BEST TRAVERSAL</span><strong>${metrics.recommendedMode}</strong></div>
-      <div class="summary-box"><span>ELEVATION DELTA</span><strong>${sign}${metrics.elevationDelta} m</strong></div>
-      <div class="summary-box"><span>WORLD PROGRESS</span><strong>${taskManager.calibratedRelays.size}/4 Relays · ${taskManager.earnedStamps.size}/8 Stamps · ${taskManager.collectedShards.size}/24 Shards</strong></div>
+      <div class="summary-box"><span>ROUTE</span><strong>${metrics.totalDistance}m (${planner.waypoints.length})</strong></div>
+      <div class="summary-box ${metrics.maxSlopeDeg > 28 ? 'warn' : ''}"><span>BEST MODE</span><strong>${metrics.recommendedMode}</strong></div>
+      <div class="summary-box"><span>ELEV DELTA</span><strong>${sign}${metrics.elevationDelta} m</strong></div>
+      <div class="summary-box"><span>PROGRESS</span><strong>${taskManager.calibratedRelays.size}/4 · ${taskManager.earnedStamps.size}/8 ★</strong></div>
     `;
     hud.dom.stampsGrid.innerHTML = EXPEDITION_CONTRACTS.map((c) => {
       const earned = taskManager.earnedStamps.has(c.id);
       return `<div class="wax-stamp-card ${earned ? 'stamped' : ''}">
         <span class="wax-seal">${earned ? '★' : c.code}</span>
-        <div><strong>${c.name}</strong><br/><span>${c.effect}</span></div>
+        <strong>${c.name}</strong>
       </div>`;
     }).join('');
     for (const btn of hud.dom.landmarkButtons.children) {

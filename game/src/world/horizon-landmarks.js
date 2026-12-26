@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { sampleTerrainHeight, sampleTerrainSlopeAndNormal } from './terrain-and-biomes.js';
 import { sampleRoadAndTrailGrading, VIADUCT_SPAN } from './roads-trails-and-viaduct.js';
+import { buildHarbourVillageAndQuay, animateHarbourBoatsAndSeabirds } from './wind-currents-and-harbour.js';
 import { THERMAL_UPDRAFT_SITES } from '../entities/solis-wingsail-glider.js';
 
 export const LANDMARK_REGISTRY = [
@@ -70,17 +71,17 @@ export const LANDMARK_REGISTRY = [
   {
     id: 'crescent_harbour',
     keyNumber: 5,
-    name: 'Crescent Harbour Pier',
+    name: 'Crescent Harbour Village & Pier',
     shortName: 'HARBOUR PIER',
     region: 'Sunlit Meadow',
-    x: -46,
-    z: 84,
-    baseYOffset: 1.5,
+    x: -38,
+    z: 58,
+    baseYOffset: 2.2,
     markerHeight: 11,
     isPrimaryRelay: false,
     showHorizonTag: false,
     relayRadius: 14,
-    description: 'Coastal village quay where the playable Lateen Sail-Skiff is moored.',
+    description: 'Whitewashed Mediterranean harbour village & quay where the Lateen Sail-Skiff is moored.',
   },
   {
     id: 'verdant_windmill',
@@ -428,164 +429,8 @@ function buildTrailheadAndOverlookProps(animHandles) {
   const roofTerraMat = new THREE.MeshStandardMaterial({ color: 0xcf5432, roughness: 0.58 });
   const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x389c44, roughness: 0.72 });
 
-  // 1. Crescent Harbour Pier & Coastal Village Cottages
-  const pierGroup = new THREE.Group();
-  pierGroup.position.set(-46, 0, 88);
-  pierGroup.rotation.y = -0.38;
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.38, 24), woodMat);
-  deck.position.set(0, 1.35, -9);
-  deck.castShadow = true;
-  deck.receiveShadow = true;
-  pierGroup.add(deck);
-  for (let z = 2; z >= -20; z -= 4.4) {
-    for (const sx of [-1.9, 1.9]) {
-      const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 4.6, 7), woodMat);
-      piling.position.set(sx, 0.1, z);
-      piling.castShadow = true;
-      pierGroup.add(piling);
-    }
-  }
-  const pierLamp = new THREE.Mesh(
-    new THREE.SphereGeometry(0.32, 8, 8),
-    new THREE.MeshStandardMaterial({ color: 0xfff0b2, emissive: 0xffb338, emissiveIntensity: 1.2 })
-  );
-  pierLamp.position.set(-1.7, 3.1, -19.5);
-  const lampPost = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 1.8, 6), woodMat);
-  lampPost.position.set(-1.7, 2.2, -19.5);
-  const crate = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 1.4), signMat);
-  crate.position.set(1.2, 2.05, -16);
-  crate.castShadow = true;
-  pierGroup.add(lampPost, pierLamp, crate);
-  group.add(pierGroup);
-
-  // Harbour Village whitewashed cottages with glowing warm windows, market stalls & quay lanterns!
-  const windowGlowMat = new THREE.MeshStandardMaterial({
-    color: 0xffe8a3,
-    emissive: 0xffa62b,
-    emissiveIntensity: 0.85,
-    roughness: 0.25,
-  });
-  animHandles.windowGlowMat = windowGlowMat;
-
-  const cottages = [
-    { x: -33, z: 98, yaw: 0.35, w: 6.2, d: 4.8, h: 3.8 },
-    { x: -25, z: 109, yaw: -0.22, w: 5.4, d: 4.4, h: 3.5 },
-    { x: -41, z: 107, yaw: 0.72, w: 5.2, d: 4.2, h: 3.4 },
-    { x: -19, z: 96, yaw: -0.45, w: 5.0, d: 4.1, h: 3.3 },
-  ];
-  for (const c of cottages) {
-    const cy = sampleTerrainHeight(c.x, c.z);
-    const cg = new THREE.Group();
-    cg.position.set(c.x, cy, c.z);
-    cg.rotation.y = c.yaw;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(c.w, c.h, c.d), wallIvoryMat);
-    body.position.y = c.h * 0.45;
-    body.castShadow = true;
-    body.receiveShadow = true;
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(c.w * 0.76, 2.35, 4), roofTerraMat);
-    roof.position.y = c.h * 0.9 + 1.05;
-    roof.rotation.y = Math.PI * 0.25;
-    roof.castShadow = true;
-    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.4, 0.65), stoneMat);
-    chimney.position.set(c.w * 0.24, c.h + 1.1, -0.4);
-    for (const wx of [-c.w * 0.24, c.w * 0.24]) {
-      const win = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.95, c.d + 0.12), windowGlowMat);
-      win.position.set(wx, c.h * 0.52, 0);
-      cg.add(win);
-    }
-    cg.add(body, roof, chimney);
-    group.add(cg);
-  }
-
-  // Colourful Harbour Quay Market Stalls & Glowing String-Lantern Posts
-  const stallAwnings = [
-    { x: -39.5, z: 92.5, yaw: 0.22, color: 0xe85a38 },
-    { x: -35.0, z: 88.5, yaw: -0.15, color: 0x2b94d6 },
-  ];
-  for (const st of stallAwnings) {
-    const sy = sampleTerrainHeight(st.x, st.z);
-    const sg = new THREE.Group();
-    sg.position.set(st.x, sy, st.z);
-    sg.rotation.y = st.yaw;
-    const counter = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.95, 1.6), woodMat);
-    counter.position.y = 0.48;
-    const canopy = new THREE.Mesh(
-      new THREE.BoxGeometry(3.6, 0.22, 2.3),
-      new THREE.MeshStandardMaterial({ color: st.color, roughness: 0.6 })
-    );
-    canopy.position.y = 2.35;
-    canopy.rotation.x = 0.14;
-    canopy.castShadow = true;
-    for (const px of [-1.45, 1.45]) {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 2.35, 6), woodMat);
-      pole.position.set(px, 1.18, -0.7);
-      sg.add(pole);
-    }
-    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), windowGlowMat);
-    lantern.position.set(0, 2.08, 0.88);
-    sg.add(counter, canopy, lantern);
-    group.add(sg);
-  }
-
-  // Distant ambient horizon sloop + moored Harbour fishing dory bobbing in the turquoise cove
-  animHandles.sailboats = [];
-  const distantBoat = new THREE.Group();
-  distantBoat.position.set(-146, 0.14, -44);
-  distantBoat.rotation.y = 0.52;
-  const dHull = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.9, 6.2), hullMat);
-  dHull.position.y = 0.35;
-  const dSail = new THREE.Mesh(new THREE.ConeGeometry(2.4, 6.8, 3), wallIvoryMat);
-  dSail.position.set(0, 4.1, 0.2);
-  distantBoat.add(dHull, dSail);
-  group.add(distantBoat);
-  animHandles.sailboats.push({ mesh: distantBoat, baseY: 0.14, phase: 1.2 });
-
-  const coveDory = new THREE.Group();
-  coveDory.position.set(-60, 0.1, 86);
-  coveDory.rotation.y = -0.85;
-  const doryHull = new THREE.Mesh(
-    new THREE.BoxGeometry(1.65, 0.55, 3.8),
-    new THREE.MeshStandardMaterial({ color: 0x2989c9, roughness: 0.55 })
-  );
-  doryHull.position.y = 0.24;
-  const doryLantern = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), windowGlowMat);
-  doryLantern.position.set(0, 0.72, 1.55);
-  coveDory.add(doryHull, doryLantern);
-  group.add(coveDory);
-  animHandles.sailboats.push({ mesh: coveDory, baseY: 0.1, phase: 2.7 });
-
-  // Circling Flocks of Soaring White Sea-Birds across Crescent Bay, Helios Gorge & Coral Atoll!
-  animHandles.seabirds = [];
-  const birdMat = new THREE.MeshBasicMaterial({ color: 0xfffdf7, side: THREE.DoubleSide });
-  const birdCenters = [
-    { cx: -24, cy: 29, cz: 48, r: 22, count: 6 },
-    { cx: 18, cy: 42, cz: -24, r: 26, count: 6 },
-    { cx: -168, cy: 26, cz: 32, r: 30, count: 6 },
-  ];
-  for (const flock of birdCenters) {
-    for (let b = 0; b < flock.count; b++) {
-      const bird = new THREE.Group();
-      const leftWing = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.05, 0.28), birdMat);
-      leftWing.position.x = -0.42;
-      leftWing.rotation.z = 0.22;
-      const rightWing = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.05, 0.28), birdMat);
-      rightWing.position.x = 0.42;
-      rightWing.rotation.z = -0.22;
-      bird.add(leftWing, rightWing);
-      group.add(bird);
-      animHandles.seabirds.push({
-        bird,
-        leftWing,
-        rightWing,
-        cx: flock.cx,
-        cy: flock.cy + (b % 3) * 2.8,
-        cz: flock.cz,
-        radius: flock.r + (b % 2) * 5.5,
-        phase: (b / flock.count) * Math.PI * 2,
-        speed: 0.42 + (b % 3) * 0.08,
-      });
-    }
-  }
+  // 1. Whitewashed Mediterranean Crescent Harbour Village, Stone Quay, Wooden Pier & Seabirds
+  group.add(buildHarbourVillageAndQuay(animHandles));
 
   // 2. Outer Solis Coral Atoll Sanctuary & Tropical Palms (-212, 18)
   const atollPos = { x: -212, z: 18 };
@@ -774,12 +619,11 @@ function buildTrailheadAndOverlookProps(animHandles) {
   return group;
 }
 
-function buildInstancedPineForestAndRocks(animHandles) {
+function buildInstancedPineForestAndRocks() {
   const group = new THREE.Group();
 
-  // Deterministic placement of 3-Tier Stylized Emerald Pines, Golden-Amber Meadow Oaks & Coastal Boulders!
+  // Deterministic placement of 3-Tier Stylized Emerald Pines & Faceted Coastal Granite Boulders!
   const pineTransforms = [];
-  const oakTransforms = [];
   const rockTransforms = [];
 
   for (let gx = -460; gx <= 460; gx += 25) {
@@ -790,7 +634,8 @@ function buildInstancedPineForestAndRocks(animHandles) {
       const z = gz + jitterZ;
 
       if (Math.hypot(x + 45, z - 246) < 28) continue;
-      if (x > -38 && x < 38 && z > 32 && z < 248) continue;
+      // Keep scenic vista corridor from Highway Overlook down onto Crescent Harbour Village & Viaduct crisp!
+      if (x > -52 && x < 38 && z > 28 && z < 248) continue;
       let nearLandmark = false;
       for (const lm of LANDMARK_REGISTRY) {
         if (Math.hypot(x - lm.x, z - lm.z) < 26) nearLandmark = true;
@@ -805,14 +650,8 @@ function buildInstancedPineForestAndRocks(animHandles) {
 
       if (y > 4.2 && y < 71 && slopeDeg < 26) {
         const scale = 0.85 + ((Math.sin(x * 0.17 + z * 0.13) + 1) * 0.5) * 0.72;
-        const inWarmMeadowOrWindmill =
-          z > 42 || Math.hypot(x + 236, z - 196) < 125 || (x < -38 && z > -8);
-        if (inWarmMeadowOrWindmill && y < 38 && ((Math.abs(Math.round(gx + gz)) % 3) !== 0)) {
-          oakTransforms.push({ x, y, z, scale });
-        } else {
-          pineTransforms.push({ x, y, z, scale });
-        }
-      } else if (y > 1.2 && slopeDeg >= 18 && slopeDeg < 42 && rockTransforms.length < 160) {
+        pineTransforms.push({ x, y, z, scale });
+      } else if (y > 1.2 && slopeDeg >= 18 && slopeDeg < 42 && rockTransforms.length < 165) {
         const scale = 0.9 + ((Math.cos(x * 0.23 - z * 0.19) + 1) * 0.5) * 1.4;
         rockTransforms.push({ x, y, z, scale });
       }
@@ -836,7 +675,7 @@ function buildInstancedPineForestAndRocks(animHandles) {
   const dummy = new THREE.Object3D();
   for (let i = 0; i < pCount; i++) {
     const t = pineTransforms[i];
-    const lean = Math.sin(i * 2.3) * 0.05;
+    const lean = Math.sin(i * 2.3) * 0.045;
     dummy.rotation.set(lean, (i * 1.7) % (Math.PI * 2), -lean * 0.7);
     dummy.scale.setScalar(t.scale);
 
@@ -858,44 +697,6 @@ function buildInstancedPineForestAndRocks(animHandles) {
   }
   group.add(trunks, conesLow, conesMid, conesCrown);
 
-  // Stylized Golden-Amber & Chartreuse Broadleaf Meadow Oaks (Windmill Ridge & Sunlit Harbour Coast!)
-  if (oakTransforms.length > 0) {
-    const oCount = oakTransforms.length;
-    const oakTrunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.28, 0.44, 2.9, 6), trunkMat, oCount);
-    const oakCanopyMain = new THREE.InstancedMesh(
-      new THREE.DodecahedronGeometry(2.15, 1),
-      new THREE.MeshStandardMaterial({ color: 0xd99b2e, roughness: 0.76 }),
-      oCount
-    );
-    const oakCanopyTop = new THREE.InstancedMesh(
-      new THREE.DodecahedronGeometry(1.55, 1),
-      new THREE.MeshStandardMaterial({ color: 0x73a832, roughness: 0.76 }),
-      oCount
-    );
-    oakCanopyMain.castShadow = true;
-    oakCanopyTop.castShadow = true;
-
-    for (let i = 0; i < oCount; i++) {
-      const o = oakTransforms[i];
-      dummy.rotation.set(0, i * 1.3, 0);
-      dummy.scale.setScalar(o.scale);
-      dummy.position.set(o.x, o.y + 1.3 * o.scale, o.z);
-      dummy.updateMatrix();
-      oakTrunks.setMatrixAt(i, dummy.matrix);
-
-      dummy.scale.set(o.scale * 1.15, o.scale * 0.88, o.scale * 1.12);
-      dummy.position.set(o.x, o.y + 3.85 * o.scale, o.z);
-      dummy.updateMatrix();
-      oakCanopyMain.setMatrixAt(i, dummy.matrix);
-
-      dummy.scale.set(o.scale * 0.95, o.scale * 0.82, o.scale * 0.95);
-      dummy.position.set(o.x + 0.55 * o.scale, o.y + 5.05 * o.scale, o.z - 0.35 * o.scale);
-      dummy.updateMatrix();
-      oakCanopyTop.setMatrixAt(i, dummy.matrix);
-    }
-    group.add(oakTrunks, oakCanopyMain, oakCanopyTop);
-  }
-
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x7c7974, roughness: 0.92 });
   const rocks = new THREE.InstancedMesh(
     new THREE.DodecahedronGeometry(1.35, 0),
@@ -911,35 +712,6 @@ function buildInstancedPineForestAndRocks(animHandles) {
     rocks.setMatrixAt(i, dummy.matrix);
   }
   group.add(rocks);
-
-  // Distant Misty Outer-Archipelago Mountain & Sea-Stack Ring (frames every sea horizon smoothly!)
-  const horizonMountainMat = new THREE.MeshBasicMaterial({
-    color: 0x6d8eb5,
-    transparent: true,
-    opacity: 0.58,
-    fog: false,
-  });
-  animHandles.horizonMountainMat = horizonMountainMat;
-  const outerPeaks = [
-    { ang: -3.02, dist: 860, r: 185, h: 148 },
-    { ang: -2.76, dist: 890, r: 175, h: 132 },
-    { ang: -2.42, dist: 880, r: 165, h: 118 },
-    { ang: -1.92, dist: 920, r: 195, h: 142 },
-    { ang: -1.52, dist: 870, r: 170, h: 116 },
-    { ang: -1.12, dist: 890, r: 160, h: 108 },
-    { ang: -0.78, dist: 940, r: 185, h: 128 },
-    { ang: 0.48, dist: 910, r: 170, h: 112 },
-    { ang: 1.18, dist: 890, r: 160, h: 105 },
-    { ang: 2.05, dist: 930, r: 190, h: 124 },
-    { ang: 2.65, dist: 880, r: 155, h: 98 },
-  ];
-  for (const pk of outerPeaks) {
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(pk.r, pk.h, 7), horizonMountainMat);
-    cone.position.set(Math.sin(pk.ang) * pk.dist, pk.h * 0.44 - 6, Math.cos(pk.ang) * pk.dist);
-    cone.rotation.y = pk.ang;
-    cone.scale.set(1.35, 1, 0.82);
-    group.add(cone);
-  }
 
   return group;
 }
@@ -968,7 +740,7 @@ export function buildHorizonLandmarksAndCaches() {
   root.add(buildVerdantWindmill(animHandles));
   root.add(buildBasaltArchRuins(animHandles));
   root.add(buildTrailheadAndOverlookProps(animHandles));
-  root.add(buildInstancedPineForestAndRocks(animHandles));
+  root.add(buildInstancedPineForestAndRocks());
 
   // Interactive Relay Calibration Terminals & Sleek Focused Horizon Triangulation Beams
   const heliosTarget = getLandmarkWorldPosition(LANDMARK_REGISTRY.find((l) => l.id === 'helios_viaduct'));
@@ -1202,26 +974,7 @@ export function animateLandmarkBeaconsAndSails(animHandles, elapsedSec) {
     animHandles.basaltCrystal.rotation.y = elapsedSec * 1.2;
     animHandles.basaltCrystal.position.y = 4.2 + Math.sin(elapsedSec * 2.2) * 0.32;
   }
-  if (animHandles.sailboats) {
-    for (const b of animHandles.sailboats) {
-      b.mesh.position.y = b.baseY + Math.sin(elapsedSec * 1.8 + b.phase) * 0.1;
-      b.mesh.rotation.z = Math.sin(elapsedSec * 1.4 + b.phase) * 0.05;
-    }
-  }
-  if (animHandles.seabirds) {
-    for (const sb of animHandles.seabirds) {
-      const ang = sb.phase + elapsedSec * sb.speed;
-      sb.bird.position.set(
-        sb.cx + Math.cos(ang) * sb.radius,
-        sb.cy + Math.sin(elapsedSec * 1.6 + sb.phase) * 1.4,
-        sb.cz + Math.sin(ang) * sb.radius
-      );
-      sb.bird.rotation.y = -ang;
-      const flap = Math.sin(elapsedSec * 6.8 + sb.phase * 3.0) * 0.34;
-      sb.leftWing.rotation.z = 0.18 + flap;
-      sb.rightWing.rotation.z = -0.18 - flap;
-    }
-  }
+  animateHarbourBoatsAndSeabirds(animHandles, elapsedSec);
   if (animHandles.seaGateFlames) {
     for (const sg of animHandles.seaGateFlames) {
       sg.flame.rotation.y = elapsedSec * 2.4;
@@ -1253,23 +1006,5 @@ export function animateLandmarkBeaconsAndSails(animHandles, elapsedSec) {
     if (cache.collected) continue;
     cache.crystal.rotation.y = elapsedSec * 2.1;
     cache.crystal.position.y = 1.65 + Math.sin(elapsedSec * 3.0 + cache.x) * 0.2;
-  }
-}
-
-export function setLandmarksDuskLighting(animHandles, duskBlend) {
-  if (animHandles.windowGlowMat) {
-    animHandles.windowGlowMat.emissiveIntensity = 0.75 + duskBlend * 2.15;
-  }
-  if (animHandles.lighthouseBeam) {
-    animHandles.lighthouseBeam.traverse((child) => {
-      if (child.isMesh && child.material) {
-        child.material.opacity = 0.24 + duskBlend * 0.34;
-      }
-    });
-  }
-  if (animHandles.horizonMountainMat) {
-    const cDay = new THREE.Color(0x6d8eb5);
-    const cDusk = new THREE.Color(0x7c5378);
-    animHandles.horizonMountainMat.color.copy(cDay).lerp(cDusk, duskBlend);
   }
 }

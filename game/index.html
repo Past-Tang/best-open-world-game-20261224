@@ -25,7 +25,7 @@
     <section id="expedition-task-panel" class="hud-card">
       <div class="task-header-row">
         <span id="task-stage-pill" class="hud-pill accent-gold">CONTRACT I / IV</span>
-        <span id="survey-discovery-counter" class="discovery-tally">RELAYS 0/4 · STAMPS 0/8 · SHARDS 0/24</span>
+        <span id="survey-discovery-counter" class="discovery-tally">RELAYS 0/4 · STAMPS 0/8</span>
       </div>
       <h1 id="active-task-title">Contract I: Helios Viaduct &amp; Gorge Thermals</h1>
       <p id="active-task-detail">Drive 4x4 Rover [E] onto Helios Viaduct, or sail Crescent Skiff [E] across the strait to Coral Atoll.</p>
@@ -126,57 +126,48 @@
       <span id="interaction-prompt-text">Enter Nomad 4x4 Rover (5.9 m)</span>
     </div>
 
-    <!-- Bottom-Right: Compact 4-Mode + Pulse + Dusk Controls & Sound Toggle -->
+    <!-- Bottom-Right: Compact 4-Mode Controls & Sound Toggle -->
     <footer id="controls-legend-strip" class="hud-card">
-      <span><b>WASD</b> Move</span>
+      <span><b>WASD</b> Move/Steer</span>
       <span><b>Shift</b> Boost</span>
-      <span><b>E</b> Board/Relay</span>
-      <span><b>F</b> Pulse</span>
+      <span><b>E</b> Rover/Skiff/Relay</span>
       <span><b>G</b> Glider</span>
-      <span><b>T</b> Dusk</span>
       <span><b>M</b> Atlas</span>
       <button id="audio-toggle-btn" type="button" class="audio-pill">AUDIO READY</button>
     </footer>
 
-    <!-- Interactive 5-Biome Cartographic Atlas & 8-Contract Stamp Ledger [M] -->
+    <!-- Compact Left-Side 5-Biome Cartographic Atlas & 8-Contract Stamp Drawer [M] (<= 38% width, 62% live 3D vista!) -->
     <section id="cartographic-map-modal" class="cartography-overlay hidden" aria-label="Cartographic Atlas and Contract Ledger">
       <div class="cartography-folio">
         <div class="folio-header">
           <div>
-            <span class="hud-pill accent-cyan">5-BIOME CARTOGRAPHIC ATLAS · LAND + SEA + THERMAL ROUTES</span>
-            <h2>Aurelia Sound &amp; Crown Peak — Route Planner &amp; Field Stamp Ledger</h2>
+            <span class="hud-pill accent-cyan">1:1 5-BIOME ATLAS · LAND + SEA + THERMALS</span>
+            <h2>Aurelia Sound — Route &amp; Stamp Ledger</h2>
           </div>
           <div class="folio-actions">
-            <button id="clear-route-btn" type="button" class="folio-btn">Reset Route</button>
-            <button id="close-map-btn" type="button" class="folio-btn primary">Resume 3D World [M]</button>
+            <button id="clear-route-btn" type="button" class="folio-btn">Reset</button>
+            <button id="close-map-btn" type="button" class="folio-btn primary">Close [M]</button>
           </div>
         </div>
 
         <div class="folio-body">
-          <div class="map-canvas-column">
-            <div class="world-map-stage">
-              <canvas id="world-map-canvas" width="416" height="416"></canvas>
-              <div class="map-click-hint">Click to plot route · Cyan = Sea Lane · Gold = Thermal · Crimson = Sentinel Patrol</div>
-            </div>
+          <div class="world-map-stage">
+            <canvas id="world-map-canvas" width="336" height="336"></canvas>
+            <div class="map-click-hint">Click to plot route · Shift+Click multi-stop · Cyan = Sea · Gold = Thermal</div>
           </div>
 
-          <div class="route-intel-column">
-            <div class="intel-section">
-              <h3>Multi-Modal Route &amp; Elevation Profile</h3>
-              <canvas id="route-elevation-canvas" width="308" height="86"></canvas>
-              <div id="route-comparison-summary" class="route-summary-grid"></div>
-            </div>
-
-            <div class="intel-section">
-              <h3>Cartographer's Field Stamp Ledger (8 Contracts)</h3>
-              <div id="contract-stamps-grid" class="stamps-ledger-grid"></div>
-            </div>
-
-            <div class="intel-section">
-              <h3>Quick-Plot Horizon Destinations</h3>
-              <div id="map-landmark-buttons" class="landmark-button-list"></div>
-            </div>
+          <div class="intel-section">
+            <h3>Multi-Modal Route &amp; Elevation Profile</h3>
+            <canvas id="route-elevation-canvas" width="440" height="58"></canvas>
+            <div id="route-comparison-summary" class="route-summary-grid"></div>
           </div>
+
+          <div class="intel-section">
+            <h3>Cartographer's Field Stamp Ledger (8 Contracts)</h3>
+            <div id="contract-stamps-grid" class="stamps-ledger-grid"></div>
+          </div>
+
+          <div class="landmark-button-list" id="map-landmark-buttons"></div>
         </div>
       </div>
     </section>
